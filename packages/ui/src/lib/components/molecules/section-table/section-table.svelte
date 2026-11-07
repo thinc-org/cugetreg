@@ -27,11 +27,11 @@
 	}: Props = $props();
 
 	const getSeatColor = (value: string) => {
-		if (value === 'ปิด') return 'bg-surface-container-highest text-white';
+		if (value === 'ปิด') return 'bg-surface-container-highest text-white dark:text-neutral-100';
 		if (value.includes('/')) {
 			const [taken, total] = value.split('/').map((n) => parseInt(n.trim()));
-			if (taken < total) return 'bg-[#D1FEB6] text-[#4B991C]';
-			return 'bg-[#FDDBDB] text-[#B10C0C]';
+			if (taken < total) return 'bg-[#D1FEB6] text-[#4B991C] dark:bg-success dark:text-neutral-200';
+			return 'bg-[#FDDBDB] text-[#B10C0C] dark:bg-error dark:text-neutral-900';
 		}
 		return 'bg-surface-container-high text-on-surface-var';
 	};

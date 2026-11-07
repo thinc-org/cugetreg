@@ -836,7 +836,9 @@
 
 <svelte:window bind:innerWidth={screenWidth} />
 
-<div class="bg-surface relative flex h-full flex-col overflow-hidden">
+<div
+  class="course-page bg-surface relative flex h-full flex-col overflow-hidden"
+>
   <div class="relative flex flex-1 overflow-hidden">
     <AppSidebar
       showSidebar={screenWidth >= 1024}
@@ -1094,10 +1096,15 @@
               {course.courseInfo.courseNameEn}
             </p>
             <div
-              class="mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
+              class="dark:bg-warning/10 mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
             >
-              <AlertTriangle size={16} class="mt-0.5 text-amber-900" />
-              <span class="font-sans text-neutral-900">
+              <AlertTriangle
+                size={16}
+                class="dark:text-on-warning-container mt-0.5 text-amber-900"
+              />
+              <span
+                class="dark:text-on-warning-container font-sans text-neutral-900"
+              >
                 ข้อมูลอาจมีการเปลี่ยนแปลง และยังไม่เชื่อมต่อกับ CU Get Reg
                 เวอร์ชั่นก่อนหน้า
                 โปรดตรวจสอบข้อมูลกับสำนักทะเบียนทุกครั้งก่อนลงทะเบียนเรียน
@@ -1448,7 +1455,7 @@
                   <Accordion.Trigger class="hover:no-underline">
                     <!-- TODO: Remove hard-coded color -->
                     <div
-                      class="flex items-center gap-2 text-xs font-medium text-[#4A70C6] sm:text-base"
+                      class="dark:text-primary flex items-center gap-2 text-xs font-medium text-[#4A70C6] sm:text-base"
                     >
                       <Check size={16} />
                       <span>กลุ่ม : {groupName}</span>

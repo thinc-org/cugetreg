@@ -313,7 +313,9 @@
 
 <svelte:window bind:innerWidth={screenWidth} />
 
-<div class="bg-surface relative flex h-full flex-col overflow-hidden">
+<div
+  class="course-page bg-surface relative flex h-full flex-col overflow-hidden"
+>
   <div class="relative flex flex-1 overflow-hidden">
     <Sidebar.Provider
       bind:open={sidebarExpanded}
@@ -359,10 +361,15 @@
                   CONFLICT RESOLUTION,CONFLICT TRANSFORMATION,AND PEACE PROCESS
                 </p>
                 <div
-                  class="mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
+                  class="dark:bg-warning/10 mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
                 >
-                  <AlertTriangle size={16} class="mt-0.5 text-amber-900" />
-                  <span class="font-sarabun text-neutral-900">
+                  <AlertTriangle
+                    size={16}
+                    class="dark:text-on-warning-container mt-0.5 text-amber-900"
+                  />
+                  <span
+                    class="font-sarabun dark:text-on-warning-container text-neutral-900"
+                  >
                     ข้อมูลคำอธิบายรายวิชาที่แสดงไม่ได้เป็นข้อมูลล่าสุด
                     อาจมีการเปลี่ยนแปลงได้ โปรดตรวจสอบกับรายวิชาที่จัดอีกครั้ง
                   </span>
@@ -742,7 +749,7 @@
                   >
                     <!-- TODO: Remove hard-coded color -->
                     <div
-                      class="flex items-center gap-2 text-sm font-medium text-[#4A70C6]"
+                      class="dark:text-primary flex items-center gap-2 text-sm font-medium text-[#4A70C6]"
                     >
                       <Check size={16} />
                       <span>กลุ่ม : {selectedGroup}</span>
@@ -1295,7 +1302,7 @@
 
 {#snippet WarningContent()}
   <div
-    class="mt-8 rounded-2xl border border-orange-300 px-5 py-4 text-center text-[15px] leading-relaxed text-orange-500"
+    class="dark:border-secondary dark:text-on-secondary-container mt-8 rounded-2xl border border-orange-300 px-5 py-4 text-center text-[15px] leading-relaxed text-orange-500"
   >
     <span class="font-bold">CU Get Reg ไม่ใช่การลงทะเบียนเรียนจริง</span><br />
     สามารถลงทะเบียนเรียนได้ที่

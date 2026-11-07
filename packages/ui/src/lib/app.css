@@ -279,6 +279,8 @@
 	--color-pink-300: var(--pink-300);
 	--color-pink-500: var(--pink-500);
 	--color-pink-700: var(--pink-700);
+	--color-dark-pink-300: var(--dark-pink-300);
+	--color-dark-pink-700: var(--dark-pink-700);
 	--color-red-300: var(--red-300);
 	--color-red-500: var(--red-500);
 	--color-red-700: var(--red-700);
@@ -288,6 +290,8 @@
 	--color-green-300: var(--green-300);
 	--color-green-500: var(--green-500);
 	--color-green-700: var(--green-700);
+	--color-dark-green-300: var(--dark-green-300);
+	--color-dark-green-700: var(--dark-green-700);
 	--color-teal-300: var(--teal-300);
 	--color-teal-500: var(--teal-500);
 	--color-teal-700: var(--teal-700);

@@ -37,11 +37,7 @@ env:
   BETTER_AUTH_URL: http://localhost:3000
 
 jobs:
-  install-deps:
-    uses: ./.github/workflows/_ci.yaml
-    secrets: inherit
-
-  # ── Stage 0: cheap gate ──────────────────────────────────────────────
+  # ── Stage 0: cheap gate (lint also warms the pnpm cache for stage 1) ──
   dependency-review: # SCA — only flags deps introduced by this PR
     runs-on: ubuntu-latest
     steps:
@@ -51,7 +47,6 @@ jobs:
           fail-on-severity: high
 
   lint:
-    needs: install-deps
     uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:

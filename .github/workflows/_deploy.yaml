@@ -82,13 +82,14 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # Image scanning (report-only). shortcut: table-in-log; add SARIF + exit-code 1 to make it a blocking gate.
+      # Image scanning (gate): fail the deploy on a fixable HIGH/CRITICAL vuln.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NS }}/web:${{ inputs.tag }}
           format: table
           severity: HIGH,CRITICAL
-          exit-code: "0"
+          ignore-unfixed: true # skip vulns with no patch available
+          exit-code: "1"
 
   # ── api: needs TypedSQL codegen (prisma generate --sql) against a live DB ─────
   # The api Dockerfile COPYs a pre-generated src/generated/prisma/sql.ts and does
@@ -146,13 +147,14 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # Image scanning (report-only).
+      # Image scanning (gate) — see note in the web job above.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NS }}/api:${{ inputs.tag }}
           format: table
           severity: HIGH,CRITICAL
-          exit-code: "0"
+          ignore-unfixed: true
+          exit-code: "1"
 
   # ── reg-scraper: self-contained build, no monorepo/pnpm dependency ─────────────
   # Unlike web/api, this component's build context is its own app dir, not the
@@ -183,13 +185,14 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      # Image scanning (report-only).
+      # Image scanning (gate) — see note in the web job above.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NS }}/reg-scraper:${{ inputs.tag }}
           format: table
           severity: HIGH,CRITICAL
-          exit-code: "0"
+          ignore-unfixed: true
+          exit-code: "1"
 
   # ── write the new tag into the gitops repo ────────────────────────────────────
   update-gitops:

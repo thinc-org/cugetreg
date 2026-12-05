@@ -2,7 +2,7 @@
 # only if both pass builds web + api with an immutable tag (beta-<sha>) and
 # commits the new tag into the gitops beta overlay (gitops `beta` branch).
 # ArgoCD picks up the commit and syncs.
-name: Build & deploy beta
+name: deploy-beta
 
 on:
   push:

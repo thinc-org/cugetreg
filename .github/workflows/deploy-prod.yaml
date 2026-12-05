@@ -14,7 +14,7 @@
 # branch. A Release published against any other branch is skipped, not
 # deployed; a Release on v2-prod whose tag isn't <component>@<version>
 # fails loudly instead.
-name: Build & deploy prod
+name: deploy-prod
 
 on:
   release:

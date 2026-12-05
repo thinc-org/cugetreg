@@ -1,6 +1,27 @@
-name: Continuous Integration
+# CI + DevSecOps gates for PRs, ordered fail-fast.
+#
+# Stage 0 (cheap): dependency-review + lint. A red here stops the expensive
+# stage 1 (codeql/check/test/build), saving runner minutes on bad PRs.
+#
+# Enforcing gates (block merge via branch protection required checks):
+#   dependency-review  → fails on HIGH+ vuln in deps the PR adds
+#   lint/check/test/build → fail on error
+#   codeql             → SAST; PR check fails on PR-introduced alerts
+#                        (severity threshold set in Settings → Code scanning)
+# Report-only (NOT a required check):
+#   trivy-config       → IaC/Dockerfile misconfig; can't scope to the PR diff,
+#                        so it reports to the Security tab instead of blocking.
+#
+# Secret scanning + push protection are GitHub-native (Settings → Security).
+# Actions pinned to SHA per repo convention — see _ci.yaml / _deploy.yaml.
+name: ci
 on:
   pull_request:
+
+permissions:
+  contents: read
+  security-events: write # upload SARIF to the Security tab
+  actions: read
 
 env:
   DB_HOST: db
@@ -20,6 +41,15 @@ jobs:
     uses: ./.github/workflows/_ci.yaml
     secrets: inherit
 
+  # ── Stage 0: cheap gate ──────────────────────────────────────────────
+  dependency-review: # SCA — only flags deps introduced by this PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   lint:
     needs: install-deps
     uses: ./.github/workflows/_ci.yaml
@@ -27,22 +57,54 @@ jobs:
     with:
       target: lint
 
+  # ── Stage 1: expensive, runs only after lint is green ────────────────
+  codeql: # SAST — js/ts (web + core) and python (reg-scraper), no build needed
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: github/codeql-action/init@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+        with:
+          language: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+
+  trivy-config: # IaC/Dockerfile misconfig — report-only (whole-repo, can't diff)
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: sarif
+          output: trivy-config.sarif
+          exit-code: "0" # report-only: never fail the PR
+      - uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+        with:
+          sarif_file: trivy-config.sarif
+          category: trivy-config
+
   check:
-    needs: install-deps
+    needs: lint
     uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: check
 
   test:
-    needs: install-deps
+    needs: lint
     uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: test
 
   build:
-    needs: install-deps
+    needs: [check, test]
     uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:

@@ -2,6 +2,9 @@
 # ecosystem in the repo. It never blocks a merge — it's the "keep deps patched"
 # half of layer 1. Pair with GitHub's Dependabot *alerts* toggle (Settings →
 # Security) for the vulnerability feed.
+#
+# Grouping keeps PR count down: low-risk bumps batch into one PR; risky ones
+# (prod major) stay as individual PRs so they get reviewed one at a time.
 version: 2
 updates:
   - package-ecosystem: github-actions # our workflows pin to SHA — this bumps them safely
@@ -9,18 +12,30 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: npm # pnpm workspace (web + core)
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    groups:
+      dev-dependencies: # build/lint/test tooling — low blast radius, batch it
+        dependency-type: development
+      prod-minor-patch: # prod deps, non-breaking only; major stays individual
+        dependency-type: production
+        update-types: [minor, patch]
 
   - package-ecosystem: pip # reg-scraper-py (setuptools/pyproject)
     directory: /apps/reg-scraper-py
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      python-minor-patch: # non-breaking only; major stays individual
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directories:
@@ -30,3 +45,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      docker-images:
+        patterns: ["*"]

@@ -1,0 +1,32 @@
+# SCA gate (report-only): Dependabot raises alerts + opens update PRs for each
+# ecosystem in the repo. It never blocks a merge — it's the "keep deps patched"
+# half of layer 1. Pair with GitHub's Dependabot *alerts* toggle (Settings →
+# Security) for the vulnerability feed.
+version: 2
+updates:
+  - package-ecosystem: github-actions # our workflows pin to SHA — this bumps them safely
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: npm # pnpm workspace (web + core)
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+
+  - package-ecosystem: pip # reg-scraper-py (setuptools/pyproject)
+    directory: /apps/reg-scraper-py
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directories:
+      - /apps/core
+      - /apps/cugetreg
+      - /apps/reg-scraper-py
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

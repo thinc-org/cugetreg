@@ -1,0 +1,53 @@
+# DevSecOps gates — layer 1 (source/PR), REPORT-ONLY.
+#
+# Nothing here fails a PR yet: CodeQL + Trivy findings land in the Security tab
+# (Code scanning alerts). To enforce later, make these jobs "required status
+# checks" in branch protection and/or set Trivy's exit-code to 1.
+#
+# Secret scanning + push protection are GitHub-native for this public repo —
+# enable them under Settings → Security (not expressible as a workflow file).
+#
+# Actions pinned to commit SHA (human tag in trailing comment) per the repo's
+# supply-chain stance — see _ci.yaml / _deploy.yaml.
+name: security
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write # upload SARIF to the Security tab
+  actions: read
+
+jobs:
+  # SAST — JS/TS (web + core) and Python (reg-scraper). Both are interpreted,
+  # so CodeQL needs no build step.
+  codeql:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: github/codeql-action/init@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+        with:
+          language: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+
+  # IaC/Dockerfile misconfig scan (Dockerfiles + any k8s/compose in-repo).
+  trivy-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: sarif
+          output: trivy-config.sarif
+          exit-code: "0" # report-only: never fail the PR
+      - uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
+        with:
+          sarif_file: trivy-config.sarif
+          category: trivy-config

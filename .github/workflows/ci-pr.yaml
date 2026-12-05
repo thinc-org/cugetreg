@@ -21,7 +21,7 @@ jobs:
       matrix:
         platform: [ubuntu-latest]
 
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
 
   lint:
@@ -30,7 +30,7 @@ jobs:
         platform: [ubuntu-latest]
     needs: install-deps
 
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: lint
@@ -42,7 +42,7 @@ jobs:
         platform: [ubuntu-latest]
     needs: install-deps
 
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: check
@@ -54,7 +54,7 @@ jobs:
         platform: [ubuntu-latest]
     needs: install-deps
 
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: test
@@ -67,7 +67,7 @@ jobs:
     needs: install-deps
 
     secrets: inherit
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     with:
       target: build
       runs-on: ${{ matrix.platform }}

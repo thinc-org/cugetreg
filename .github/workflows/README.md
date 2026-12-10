@@ -100,6 +100,19 @@ and passes on medium/low — which is what we want, so no change is needed. The
 only editable with GitHub Advanced Security; on a plain public repo the default
 already blocks HIGH+ only.
 
+## Separating v2 from v1 (shared upstream repo)
+
+`thinc-org/cugetreg` holds both the v1 (prod) code and this v2 rewrite, so their
+dependency noise mixes in one place.
+
+- **Dependabot PRs** — `dependabot.yml` tags every update PR with the `v2` label,
+  so the Pull Requests tab filters cleanly (`label:v2`). The label must already
+  exist in the repo (`gh label create v2 --repo <owner>/<repo>`) or Dependabot
+  can't apply it.
+- **Security-tab alerts** — GitHub has **no** way to label or tag alerts. Separate
+  them by manifest path instead: filter the Dependabot alerts list on
+  `manifest:apps/core`, `apps/cugetreg`, `apps/reg-scraper-py` (= v2).
+
 ## Notes
 
 - A PR opened against a branch that still runs the **old** workflow will not

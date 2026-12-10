@@ -5,6 +5,10 @@
 #
 # Grouping keeps PR count down: low-risk bumps batch into one PR; risky ones
 # (prod major) stay as individual PRs so they get reviewed one at a time.
+#
+# Every update PR carries the "v2" label so it's separable from the v1 (prod)
+# codebase's PRs. The label must already exist in the repo or Dependabot can't
+# apply it. Security-tab *alerts* can't be labeled — filter those by manifest path.
 version: 2
 updates:
   - package-ecosystem: github-actions # our workflows pin to SHA — this bumps them safely
@@ -12,6 +16,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: ["v2"]
     groups:
       actions:
         patterns: ["*"]
@@ -21,6 +26,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    labels: ["v2"]
     groups:
       dev-dependencies: # build/lint/test tooling — low blast radius, batch it
         dependency-type: development
@@ -33,6 +39,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: ["v2"]
     groups:
       python-minor-patch: # non-breaking only; major stays individual
         update-types: [minor, patch]
@@ -45,6 +52,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    labels: ["v2"]
     groups:
       docker-images:
         patterns: ["*"]

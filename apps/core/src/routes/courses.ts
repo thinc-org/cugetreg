@@ -1,4 +1,4 @@
-import { Prisma } from "@/generated/prisma/client.js";
+import { isUniqueViolation } from "@/db/clients.js";
 import type { Variables } from "@/lib/auth.js";
 import {
   addFavoriteCourse,
@@ -125,10 +125,7 @@ courses
         if (e.message === "COURSE_NOT_FOUND") {
           return c.json({ error: e.message }, 404);
         }
-        if (
-          e instanceof Prisma.PrismaClientKnownRequestError &&
-          e.code === "P2002"
-        ) {
+        if (isUniqueViolation(e)) {
           return c.body(null, 204);
         }
       }

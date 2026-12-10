@@ -1,6 +1,6 @@
-import { prisma } from "@/db/clients.js";
+import { isUniqueViolation, prisma } from "@/db/clients.js";
 import type { Semester } from "@/generated/prisma/client.js";
-import { Prisma } from "@/generated/prisma/client.js";
+import type { Prisma } from "@/generated/prisma/client.js";
 
 import type {
   AddPlanItemBodySchema,
@@ -42,12 +42,12 @@ function toPlanItemResponse(
   };
 }
 
-async function assertPlanOwner(
-  tx: Prisma.TransactionClient,
+// Throws if the plan is missing or not the caller's. Works on any already-fetched plan
+// row, so read queries can keep their own includes.
+function assertOwned<T extends { userId: string }>(
+  plan: T | null,
   userId: string,
-  planId: string,
-) {
-  const plan = await tx.studyPlan.findUnique({ where: { id: planId } });
+): T {
   if (!plan) {
     throw new Error("PLAN_NOT_FOUND");
   }
@@ -55,6 +55,17 @@ async function assertPlanOwner(
     throw new Error("NOT_PLAN_OWNER");
   }
   return plan;
+}
+
+async function assertPlanOwner(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  planId: string,
+) {
+  return assertOwned(
+    await tx.studyPlan.findUnique({ where: { id: planId } }),
+    userId,
+  );
 }
 
 export const studyPlansService = {
@@ -147,12 +158,7 @@ export const studyPlansService = {
           } catch (e) {
             // A courseNo listed twice in the requirement list would collide with the
             // planId+courseNo uniqueness on StudyPlanItem — skip rather than fail creation.
-            if (
-              !(
-                e instanceof Prisma.PrismaClientKnownRequestError &&
-                e.code === "P2002"
-              )
-            ) {
+            if (!isUniqueViolation(e)) {
               throw e;
             }
           }
@@ -164,24 +170,20 @@ export const studyPlansService = {
   },
 
   getStudyPlanDetail: async (userId: string, planId: string) => {
-    const plan = await prisma.studyPlan.findUnique({
-      where: { id: planId },
-      include: {
-        categories: true,
-        customCreditTargets: true,
-        items: {
-          orderBy: { itemOrder: "asc" },
-          include: { courseInfo: true },
+    const plan = assertOwned(
+      await prisma.studyPlan.findUnique({
+        where: { id: planId },
+        include: {
+          categories: true,
+          customCreditTargets: true,
+          items: {
+            orderBy: { itemOrder: "asc" },
+            include: { courseInfo: true },
+          },
         },
-      },
-    });
-
-    if (!plan) {
-      throw new Error("PLAN_NOT_FOUND");
-    }
-    if (plan.userId !== userId) {
-      throw new Error("NOT_PLAN_OWNER");
-    }
+      }),
+      userId,
+    );
 
     const { categories, customCreditTargets, items, ...planFields } = plan;
 
@@ -273,8 +275,10 @@ export const studyPlansService = {
     return prisma.$transaction(async (tx) => {
       const plan = await assertPlanOwner(tx, userId, planId);
 
-      const courseInfo = await tx.courseInfo.findUnique({
-        where: { courseNo: data.courseNo },
+      // Scope to the plan's own study program, same as the cart picker — a course from
+      // another program reads as "not found".
+      const courseInfo = await tx.courseInfo.findFirst({
+        where: { courseNo: data.courseNo, studyProgram: plan.studyProgram },
       });
       if (!courseInfo) {
         throw new Error("COURSE_NOT_FOUND");
@@ -314,10 +318,7 @@ export const studyPlansService = {
         });
         return toPlanItemResponse(item);
       } catch (e) {
-        if (
-          e instanceof Prisma.PrismaClientKnownRequestError &&
-          e.code === "P2002"
-        ) {
+        if (isUniqueViolation(e)) {
           throw new Error("COURSE_ALREADY_IN_PLAN");
         }
         throw e;
@@ -333,16 +334,13 @@ export const studyPlansService = {
     planId: string,
     semester: Semester,
   ) => {
-    const plan = await prisma.studyPlan.findUnique({
-      where: { id: planId },
-      include: { items: { select: { courseNo: true } } },
-    });
-    if (!plan) {
-      throw new Error("PLAN_NOT_FOUND");
-    }
-    if (plan.userId !== userId) {
-      throw new Error("NOT_PLAN_OWNER");
-    }
+    const plan = assertOwned(
+      await prisma.studyPlan.findUnique({
+        where: { id: planId },
+        include: { items: { select: { courseNo: true } } },
+      }),
+      userId,
+    );
 
     const existingCourseNos = new Set(plan.items.map((i) => i.courseNo));
 
@@ -427,20 +425,32 @@ export const studyPlansService = {
             })
           : null;
 
-        const created = await tx.studyPlanItem.create({
-          data: {
-            planId,
-            courseNo: cartItem.courseNo,
-            yearOfStudy: data.yearOfStudy,
-            semester: data.semester,
-            categoryId: data.categoryId,
-            requirementId: requirement?.id ?? null,
-          },
-          include: { courseInfo: true },
-        });
-
-        existingCourseNos.add(cartItem.courseNo);
-        added.push(toPlanItemResponse(created));
+        try {
+          const created = await tx.studyPlanItem.create({
+            data: {
+              planId,
+              courseNo: cartItem.courseNo,
+              yearOfStudy: data.yearOfStudy,
+              semester: data.semester,
+              categoryId: data.categoryId,
+              requirementId: requirement?.id ?? null,
+            },
+            include: { courseInfo: true },
+          });
+          existingCourseNos.add(cartItem.courseNo);
+          added.push(toPlanItemResponse(created));
+        } catch (e) {
+          // A concurrent add of the same course wins the planId+courseNo uniqueness —
+          // treat it as already-in-plan rather than failing the whole batch.
+          if (isUniqueViolation(e)) {
+            skipped.push({
+              courseNo: cartItem.courseNo,
+              reason: "ALREADY_IN_PLAN",
+            });
+            continue;
+          }
+          throw e;
+        }
       }
 
       return { added, skipped };
@@ -461,16 +471,13 @@ export const studyPlansService = {
   },
 
   getStudyPlanGrades: async (userId: string, planId: string) => {
-    const plan = await prisma.studyPlan.findUnique({
-      where: { id: planId },
-      include: { items: { include: { courseInfo: true } } },
-    });
-    if (!plan) {
-      throw new Error("PLAN_NOT_FOUND");
-    }
-    if (plan.userId !== userId) {
-      throw new Error("NOT_PLAN_OWNER");
-    }
+    const plan = assertOwned(
+      await prisma.studyPlan.findUnique({
+        where: { id: planId },
+        include: { items: { include: { courseInfo: true } } },
+      }),
+      userId,
+    );
 
     const termKey = (y: number, s: Semester) => `${y}|${s}`;
     const termMap = new Map<string, typeof plan.items>();

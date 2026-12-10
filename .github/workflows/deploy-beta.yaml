@@ -2,7 +2,7 @@
 # only if both pass builds web + api with an immutable tag (beta-<sha>) and
 # commits the new tag into the gitops beta overlay (gitops `beta` branch).
 # ArgoCD picks up the commit and syncs.
-name: Build & deploy beta
+name: deploy-beta
 
 on:
   push:
@@ -22,19 +22,19 @@ concurrency:
 jobs:
   # ── gate: lint + test must pass before we build/push/deploy ──────────────────
   lint:
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: lint
   test:
-    uses: ./.github/workflows/reusable-ci.yaml
+    uses: ./.github/workflows/_ci.yaml
     secrets: inherit
     with:
       target: test
 
   deploy:
     needs: [lint, test]
-    uses: ./.github/workflows/build-deploy.yaml
+    uses: ./.github/workflows/_deploy.yaml
     with:
       env: beta
       tag: beta-${{ github.sha }}

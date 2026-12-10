@@ -14,7 +14,7 @@
 # branch. A Release published against any other branch is skipped, not
 # deployed; a Release on v2-prod whose tag isn't <component>@<version>
 # fails loudly instead.
-name: Build & deploy prod
+name: deploy-prod
 
 on:
   release:
@@ -33,7 +33,7 @@ jobs:
   # Parses the release tag ("web@X.Y.Z" / "api@X.Y.Z") into the component to
   # build and the plain version string, and enforces that cugetregv2 stays
   # on major version 2 (rejects a stray v1.x.x tag) — all before anything
-  # reaches build-deploy.
+  # reaches _deploy.
   parse-release-tag:
     runs-on: ubuntu-latest
     outputs:
@@ -71,7 +71,7 @@ jobs:
 
   deploy:
     needs: parse-release-tag
-    uses: ./.github/workflows/build-deploy.yaml
+    uses: ./.github/workflows/_deploy.yaml
     with:
       env: prod
       tag: ${{ needs.parse-release-tag.outputs.version }}       # e.g. 2.0.4 (no component prefix — used as the literal docker tag)

@@ -9,9 +9,9 @@ export const chipVariants = tv({
 
 export type Variant = 'APPROVED' | 'REJECTED' | 'PENDING';
 export const styles: Record<Variant, string> = {
-	APPROVED: 'border-on-success-container bg-success-container text-on-success-container',
-	PENDING: 'border-on-warning-container bg-warning-container text-on-warning-container',
-	REJECTED: 'border-on-error-container bg-error-container text-on-error-container'
+	APPROVED: 'border-on-success-container bg-success/10 text-on-success-container',
+	PENDING: 'border-on-warning-container bg-warning/10 text-on-warning-container',
+	REJECTED: 'border-on-error-container bg-error/10 text-on-error-container'
 };
 
 /** @deprecated Thai-only labels; use `reviewStatusMessages` from `$lib/i18n` instead. */

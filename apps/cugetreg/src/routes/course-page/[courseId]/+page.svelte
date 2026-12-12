@@ -139,6 +139,9 @@
         nextPage: 'หน้าถัดไป',
         morePages: 'หน้าเพิ่มเติม',
         loginRequired: 'กรุณาเข้าสู่ระบบก่อนดำเนินการ',
+        loginToReviewTitle: 'กรุณาเข้าสู่ระบบเพื่อเขียนรีวิวรายวิชา',
+        loginToReviewDescription:
+          'เข้าสู่ระบบเพื่อแบ่งปันรายละเอียดรายวิชาและความคิดเห็นของคุณ',
         cannotReactUnapproved:
           'ไม่สามารถ Like/Dislike รีวิวที่ยังไม่ถูกอนุมัติ',
         somethingWentWrong: 'เกิดข้อผิดพลาด',
@@ -199,6 +202,9 @@
         nextPage: 'Next page',
         morePages: 'More pages',
         loginRequired: 'Please log in before doing this action',
+        loginToReviewTitle: 'Log in to write a course review',
+        loginToReviewDescription:
+          'Log in to share course details and your thoughts',
         cannotReactUnapproved:
           "You can't like or dislike a review that hasn't been approved",
         somethingWentWrong: 'Something went wrong',
@@ -281,6 +287,7 @@
   let reviewsCourseNo = untrack(() => data.course.courseNo);
 
   const session = useSession();
+  const isLoggedIn = $derived(Boolean($session.data));
   let reviewSessionUserId = $state<string | null>(
     untrack(() => $session.data?.user.id ?? null),
   );
@@ -1091,7 +1098,6 @@
         {/if}
       {/snippet}
       {#snippet panelContent({ openPanel, expanded })}
-        {@const isLoggedIn = Boolean($session.data)}
         {#if (expanded || openPanel === 'sidebar') && isLoggedIn}
           <div
             bind:this={timetableSection}
@@ -1650,148 +1656,160 @@
             />
           {/if}
 
-          {#if $session.data}
-            <section
-              class="text-on-surface mx-auto mt-10 w-full max-w-5xl"
-              bind:this={reviewSection}
+          <section
+            class="text-on-surface mx-auto mt-10 w-full max-w-5xl"
+            bind:this={reviewSection}
+          >
+            <div class="flex items-center justify-between">
+              <h2 class="text-on-surface text-base font-semibold sm:text-2xl">
+                {t('writeCourseReview')}
+              </h2>
+            </div>
+            <div
+              class="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:gap-5"
             >
-              <div class="flex items-center justify-between">
-                <h2 class="text-on-surface text-base font-semibold sm:text-2xl">
-                  {t('writeCourseReview')}
-                </h2>
-              </div>
               <div
-                class="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:gap-5"
+                class="flex w-full flex-row items-center justify-between gap-5 md:w-fit md:justify-start"
               >
-                <div
-                  class="flex w-full flex-row items-center justify-between gap-5 md:w-fit md:justify-start"
-                >
-                  <p class="shrink-0 text-sm font-normal md:hidden">
-                    {t('semester')}
-                  </p>
-                  <div class="flex flex-row gap-2 md:gap-5">
-                    <div>
-                      <Select.Root type="single" bind:value={selectedYear}>
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {selectedYear}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            {#each years as year (year)}
-                              <Select.Item value={year} label={year} />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
-                    <div>
-                      <Select.Root type="single" bind:value={selectedTerm}>
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {getSemesterLabel(selectedTerm, locale.current)}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            {#each terms as term (term)}
-                              <Select.Item
-                                value={term}
-                                label={getSemesterLabel(term, locale.current)}
-                              />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
-                    <div>
-                      <Select.Root
-                        type="single"
-                        value={writeReviewSectionNo ?? ''}
-                        onValueChange={(v) =>
-                          (writeReviewSectionNo = v || null)}
-                        disabled={writeReviewSectionOptions.length === 0}
+                <p class="shrink-0 text-sm font-normal md:hidden">
+                  {t('semester')}
+                </p>
+                <div class="flex flex-row gap-2 md:gap-5">
+                  <div>
+                    <Select.Root type="single" bind:value={selectedYear}>
+                      <Select.Trigger
+                        class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
                       >
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {writeReviewSectionNo
-                            ? t('sectionNo', { no: writeReviewSectionNo })
-                            : t('unspecified')}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            <Select.Item value="" label={t('unspecified')} />
-                            {#each writeReviewSectionOptions as sectionNo (sectionNo)}
-                              <Select.Item
-                                value={String(sectionNo)}
-                                label={t('sectionNo', { no: sectionNo })}
-                              />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
+                        {selectedYear}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          {#each years as year (year)}
+                            <Select.Item value={year} label={year} />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
                   </div>
-                </div>
-                <div class="flex items-center justify-between gap-8">
-                  <p class="text-sm font-normal md:hidden">{t('rateCourse')}</p>
-                  <div class="flex gap-2 md:gap-0">
-                    {#each [1, 2, 3, 4, 5] as value (value)}
-                      <button
-                        class="flex h-10 w-6 items-center justify-center md:w-10"
-                        type="button"
-                        onclick={(event) => onStarClick(value, event)}
-                        aria-label={t('rateStars', { value })}
+                  <div>
+                    <Select.Root type="single" bind:value={selectedTerm}>
+                      <Select.Trigger
+                        class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
                       >
-                        {#if getStarState(value) === 'half'}
-                          <span class="relative inline-flex">
-                            <Star size={26} class="text-[#D6D7E1]" />
-                            <span
-                              class="absolute inset-0 w-1/2 overflow-hidden"
-                            >
-                              <Star
-                                size={26}
-                                class="text-primary fill-current"
-                              />
-                            </span>
-                          </span>
-                        {:else}
-                          <Star
-                            size={26}
-                            class={getStarState(value) === 'full'
-                              ? 'text-primary fill-current'
-                              : 'text-[#D6D7E1]'}
-                          />
-                        {/if}
-                      </button>
-                    {/each}
+                        {getSemesterLabel(selectedTerm, locale.current)}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          {#each terms as term (term)}
+                            <Select.Item
+                              value={term}
+                              label={getSemesterLabel(term, locale.current)}
+                            />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
+                  </div>
+                  <div>
+                    <Select.Root
+                      type="single"
+                      value={writeReviewSectionNo ?? ''}
+                      onValueChange={(v) => (writeReviewSectionNo = v || null)}
+                      disabled={writeReviewSectionOptions.length === 0}
+                    >
+                      <Select.Trigger
+                        class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
+                      >
+                        {writeReviewSectionNo
+                          ? t('sectionNo', { no: writeReviewSectionNo })
+                          : t('unspecified')}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          <Select.Item value="" label={t('unspecified')} />
+                          {#each writeReviewSectionOptions as sectionNo (sectionNo)}
+                            <Select.Item
+                              value={String(sectionNo)}
+                              label={t('sectionNo', { no: sectionNo })}
+                            />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
                   </div>
                 </div>
               </div>
-              <div class="mt-4">
+              <div class="flex items-center justify-between gap-8">
+                <p class="text-sm font-normal md:hidden">{t('rateCourse')}</p>
+                <div class="flex gap-2 md:gap-0">
+                  {#each [1, 2, 3, 4, 5] as value (value)}
+                    <button
+                      class="flex h-10 w-6 items-center justify-center md:w-10"
+                      type="button"
+                      onclick={(event) => onStarClick(value, event)}
+                      aria-label={t('rateStars', { value })}
+                    >
+                      {#if getStarState(value) === 'half'}
+                        <span class="relative inline-flex">
+                          <Star size={26} class="text-[#D6D7E1]" />
+                          <span class="absolute inset-0 w-1/2 overflow-hidden">
+                            <Star size={26} class="text-primary fill-current" />
+                          </span>
+                        </span>
+                      {:else}
+                        <Star
+                          size={26}
+                          class={getStarState(value) === 'full'
+                            ? 'text-primary fill-current'
+                            : 'text-[#D6D7E1]'}
+                        />
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4">
+              {#if isLoggedIn}
                 <MarkdownEditor
                   bind:this={reviewEditor}
                   bind:value={reviewContent}
                   placeholder={t('reviewPlaceholder')}
                 />
-              </div>
-              <div class="mt-4 flex justify-end">
-                <Button
-                  size="sm"
-                  variant="solid"
-                  color="secondary"
-                  class="bg-primary-container text-primary hover:ring-primary-container w-full gap-2 md:w-auto"
-                  onclick={handleSubmitReview}
-                  disabled={reviewSubmitting}
+              {:else}
+                <div
+                  class="border-surface-container-high bg-surface rounded-xl border"
                 >
-                  {reviewSubmitting ? t('submitting') : t('submitReview')}
-                  <Send size={14} />
-                </Button>
-              </div>
-            </section>
-          {/if}
+                  <div
+                    class="border-surface-container-high h-12 border-b"
+                  ></div>
+                  <div
+                    class="flex min-h-36 flex-col justify-center gap-1 px-6 py-10"
+                  >
+                    <p class="text-on-surface text-lg font-medium md:text-2xl">
+                      {t('loginToReviewTitle')}
+                    </p>
+                    <p class="text-primary text-xs md:text-sm">
+                      {t('loginToReviewDescription')}
+                    </p>
+                  </div>
+                </div>
+              {/if}
+            </div>
+            <div class="mt-4 flex justify-end">
+              <Button
+                size="sm"
+                variant="solid"
+                color="secondary"
+                class="bg-primary-container text-primary hover:ring-primary-container w-full gap-2 md:w-auto"
+                onclick={handleSubmitReview}
+                disabled={reviewSubmitting}
+              >
+                {reviewSubmitting ? t('submitting') : t('submitReview')}
+                <Send size={14} />
+              </Button>
+            </div>
+          </section>
 
           <section class="text-on-surface mx-auto mt-8 w-full max-w-5xl">
             <div

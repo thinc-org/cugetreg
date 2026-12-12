@@ -6,6 +6,7 @@ import { convertUserInfo } from '$lib/utils/user';
 import { error as SvelteError } from '@sveltejs/kit';
 
 import {
+  ListCurriculaResponseSchema,
   ListStudyPlansResponseSchema,
   StudyPlanDetailResponseSchema,
   UserResponseSchema,
@@ -32,6 +33,16 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
     await plansRes.json(),
   );
 
+  const [curriculaRes, curriculaErr] = await tryCatch(
+    fetch(`${API_BASE}/curricula`),
+  );
+  if (curriculaErr || !curriculaRes?.ok) {
+    throw SvelteError(500, 'Error fetching curricula');
+  }
+  const { data: curricula } = ListCurriculaResponseSchema.parse(
+    await curriculaRes.json(),
+  );
+
   // Which plan to show: ?planId wins, else the user's pinned plan, else the first.
   const requestedId = url.searchParams.get('planId');
   const selected =
@@ -51,5 +62,5 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
     detail = StudyPlanDetailResponseSchema.parse(await res.json()).data;
   }
 
-  return { user, plans, detail };
+  return { user, plans, curricula, detail };
 };

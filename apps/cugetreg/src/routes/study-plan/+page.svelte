@@ -105,21 +105,33 @@
   let creating = $state(false);
   let newName = $state('');
   let newProgram = $state<StudyProgram | null>(null);
+  let planKind = $state<'custom' | 'curriculum'>('custom');
+  let newCurriculumId = $state('');
   let submitting = $state(false);
+
+  // A curriculum-based plan must actually pick a curriculum; custom needs none.
+  const createReady = $derived(
+    !!newName.trim() &&
+      !!newProgram &&
+      (planKind === 'custom' || !!newCurriculumId),
+  );
 
   function openCreate() {
     newName = '';
     newProgram = null;
+    planKind = 'custom';
+    newCurriculumId = '';
     creating = true;
   }
 
   async function createPlan() {
-    if (!newName.trim() || !newProgram || submitting) return;
+    if (!createReady || submitting) return;
     submitting = true;
     try {
       const res = await api.post('/study-plans', {
         name: newName.trim(),
         studyProgram: newProgram,
+        ...(planKind === 'curriculum' ? { curriculumId: newCurriculumId } : {}),
       });
       creating = false;
       await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
@@ -439,7 +451,7 @@
       </label>
 
       <div class="flex flex-col gap-2">
-        <span class="text-sm text-[#353745]">หลักสูตร</span>
+        <span class="text-sm text-[#353745]">ระบบการศึกษา</span>
         <div class="flex gap-3">
           {#each STUDY_PROGRAMS as program (program)}
             <Button
@@ -456,6 +468,50 @@
         </div>
       </div>
 
+      <div class="flex flex-col gap-2">
+        <span class="text-sm text-[#353745]">สร้างจาก</span>
+        <div class="flex gap-3">
+          <Button
+            variant={planKind === 'custom' ? 'solid' : 'outlined'}
+            color="neutral"
+            class={planKind === 'custom'
+              ? 'flex-1 bg-[#4A70C6] text-white'
+              : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+            onclick={() => (planKind = 'custom')}
+          >
+            จัดเอง
+          </Button>
+          <Button
+            variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
+            color="neutral"
+            class={planKind === 'curriculum'
+              ? 'flex-1 bg-[#4A70C6] text-white'
+              : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+            onclick={() => (planKind = 'curriculum')}
+          >
+            ตามหลักสูตร
+          </Button>
+        </div>
+
+        {#if planKind === 'curriculum'}
+          {#if data.curricula.length > 0}
+            <select
+              bind:value={newCurriculumId}
+              class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+            >
+              <option value="" disabled>เลือกหลักสูตร</option>
+              {#each data.curricula as c (c.id)}
+                <option value={c.id}>{c.name}</option>
+              {/each}
+            </select>
+          {:else}
+            <span class="mt-1 text-xs text-gray-400">
+              ยังไม่มีหลักสูตรให้เลือก
+            </span>
+          {/if}
+        {/if}
+      </div>
+
       <div class="flex justify-end gap-3">
         <Button
           variant="outlined"
@@ -466,7 +522,7 @@
         </Button>
         <Button
           class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
-          disabled={!newName.trim() || !newProgram || submitting}
+          disabled={!createReady || submitting}
           onclick={createPlan}
         >
           สร้าง

@@ -7,6 +7,7 @@ export * from "./carts.response.schema.js";
 export * from "./carts.schema.js";
 export * from "./constants.js";
 export * from "./courses.response.schema.js";
+export * from "./curricula.response.schema.js";
 export * from "./courses.schema.js";
 export * from "./publicCarts.response.schema.js";
 export * from "./publicCarts.schema.js";

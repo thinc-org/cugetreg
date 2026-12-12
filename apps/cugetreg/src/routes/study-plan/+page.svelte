@@ -21,8 +21,15 @@
   import { cubicOut } from 'svelte/easing';
   import { MediaQuery } from 'svelte/reactivity';
   import { slide } from 'svelte/transition';
+  import toast from 'svelte-french-toast';
+
+  import { goto } from '$app/navigation';
+  import { api } from '$lib/api';
+  import { studyProgramMapper } from '$lib/mapper';
 
   import { Button } from '@cugetreg/ui/atoms/button';
+  import { Input } from '@cugetreg/ui/atoms/input';
+  import { useLocale } from '@cugetreg/ui/i18n';
   import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
   import { SelectTimetable } from '@cugetreg/ui/molecules/select-timetable';
   import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
@@ -31,14 +38,103 @@
     type FacultyId,
     UNKNOWN_FACULTY,
   } from '@cugetreg/utils/faculty';
+  import type { Semester, StudyProgram } from '@cugetreg/zod-schemas';
 
   import type { PageProps } from './$types';
 
   const { data }: PageProps = $props();
 
+  const locale = useLocale();
+
   const faculty = $derived(
     FACULTIES[data.user.faculty as FacultyId] ?? UNKNOWN_FACULTY,
   );
+
+  // --- real study plans -------------------------------------------------------
+  const STUDY_PROGRAMS: StudyProgram[] = ['T', 'I', 'S'];
+  const SEMESTER_LABEL: Record<Semester, string> = {
+    FIRST: 'เทอม 1',
+    SECOND: 'เทอม 2',
+    SUMMER: 'ภาคฤดูร้อน',
+  };
+  const SEMESTER_ORDER: Record<Semester, number> = {
+    FIRST: 1,
+    SECOND: 2,
+    SUMMER: 3,
+  };
+
+  // Group the plan's items into years → terms, deriving each term's credit total
+  // from its courses. The faculty/gen-ed breakdown is curriculum-derived and not
+  // served by this endpoint yet, so it's left off the term header for now.
+  const years = $derived.by(() => {
+    const items = data.detail?.items ?? [];
+    type Item = (typeof items)[number];
+    const byYear = new Map<number, Map<Semester, Item[]>>();
+    for (const item of items) {
+      const terms = byYear.get(item.yearOfStudy) ?? new Map<Semester, Item[]>();
+      const term = terms.get(item.semester) ?? [];
+      term.push(item);
+      terms.set(item.semester, term);
+      byYear.set(item.yearOfStudy, terms);
+    }
+    return [...byYear.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([year, terms]) => ({
+        year,
+        terms: [...terms.entries()]
+          .sort(([a], [b]) => SEMESTER_ORDER[a] - SEMESTER_ORDER[b])
+          .map(([semester, termItems]) => ({
+            TermName: SEMESTER_LABEL[semester],
+            totalCredits: termItems.reduce(
+              (sum, i) => sum + Number(i.course.credit || 0),
+              0,
+            ),
+            courses: termItems.map((i) => ({
+              id: i.id,
+              CourseCode: i.courseNo,
+              CourseName:
+                locale.current === 'en'
+                  ? i.course.courseNameEn
+                  : i.course.courseNameTh,
+              CourseCredit: Number(i.course.credit || 0),
+            })),
+          })),
+      }));
+  });
+
+  // --- plan selection + creation ---------------------------------------------
+  function switchPlan(id: string) {
+    if (id === data.detail?.plan.id) return;
+    void goto(`?planId=${id}`, { invalidateAll: true });
+  }
+
+  let creating = $state(false);
+  let newName = $state('');
+  let newProgram = $state<StudyProgram | null>(null);
+  let submitting = $state(false);
+
+  function openCreate() {
+    newName = '';
+    newProgram = null;
+    creating = true;
+  }
+
+  async function createPlan() {
+    if (!newName.trim() || !newProgram || submitting) return;
+    submitting = true;
+    try {
+      const res = await api.post('/study-plans', {
+        name: newName.trim(),
+        studyProgram: newProgram,
+      });
+      creating = false;
+      await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
+    } catch {
+      toast.error('สร้างแผนการเรียนไม่สำเร็จ');
+    } finally {
+      submitting = false;
+    }
+  }
 
   const userCart = getUserCartStore();
   const cartPromise = getContext<CartPromise>(CART_PROMISE_KEY);
@@ -49,7 +145,6 @@
   let activePanel = $state<string | null>('sidebar');
   let isCreditOpen = $state(true);
   let isFavoriteOpen = $state(true);
-  let currentStudyPlanId = $state('study-plan-1');
   const mobileMedia = new MediaQuery('max-width: 767px', false);
   const isMobile = $derived(mobileMedia.current);
 
@@ -81,13 +176,6 @@
     isFavoriteOpen = true;
     activePanel = 'favorite_only';
   }
-
-  const mockStudyPlans = [
-    {
-      id: 'study-plan-1',
-      name: 'แผนการเรียน 1',
-    },
-  ];
 
   const mockFavoriteCourses = [
     {
@@ -141,147 +229,6 @@
       color: '#7D68F5',
     },
   ] as const;
-
-  const mockTermTemplates = [
-    {
-      TermName: 'เทอม 1',
-      RequiredFacultyCredits: 12,
-      RequiredFacultyCreditsTarget: 19,
-      getEdCredit: 0,
-      getEdCreditTarget: 3,
-      totalCredits: 20,
-      totalCreditsTarget: 22,
-      courses: [
-        {
-          id: 'term-1-2110101',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'term-1-2110201',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'term-1-2110301',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 6,
-          color: 'pink',
-        },
-        {
-          id: 'term-1-2301107',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'purple',
-          removable: true,
-        },
-        {
-          id: 'term-1-5500111',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'mint',
-          removable: true,
-        },
-      ],
-    },
-    {
-      TermName: 'เทอม 2',
-      RequiredFacultyCredits: 9,
-      RequiredFacultyCreditsTarget: 18,
-      getEdCredit: 3,
-      getEdCreditTarget: 3,
-      totalCredits: 18,
-      totalCreditsTarget: 22,
-      courses: [
-        {
-          id: 'term-2-2110102',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'term-2-2110202',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'term-2-2302101',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'yellow',
-          removable: true,
-        },
-      ],
-    },
-    {
-      TermName: 'ภาคฤดูร้อน',
-      RequiredFacultyCredits: 12,
-      RequiredFacultyCreditsTarget: 19,
-      getEdCredit: 0,
-      getEdCreditTarget: 3,
-      totalCredits: 15,
-      totalCreditsTarget: 22,
-      courses: [
-        {
-          id: 'summer-2110103',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'summer-2110203',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'pink',
-        },
-        {
-          id: 'summer-2110303',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 6,
-          color: 'pink',
-        },
-        {
-          id: 'summer-2301108',
-          CourseCode: '0000000',
-          CourseName: 'Course name',
-          CourseCredit: 3,
-          color: 'purple',
-          removable: true,
-        },
-      ],
-    },
-  ] as const;
-
-  const mockYears = [
-    { year: 1, academicYear: 2567 },
-    { year: 2, academicYear: 2568 },
-    { year: 3, academicYear: 2569 },
-    { year: 4, academicYear: 2570 },
-  ].map(({ year, academicYear }) => ({
-    year,
-    academicYear,
-    terms: mockTermTemplates.map((term) => ({
-      ...term,
-      courses: term.courses.map((course) => ({
-        ...course,
-        id: `year-${year}-${course.id}`,
-      })),
-    })),
-  }));
 </script>
 
 <div class="relative flex h-full flex-col overflow-hidden bg-white">
@@ -401,43 +348,119 @@
               <p>คณะ{faculty.th}</p>
               <p>สาขา{data.user.department || '-'}</p>
             </div>
-            <div class="flex shrink-0 items-center">
-              <EditSchedule
-                class="gap-2 lg:gap-0"
-                bind:currentScheduleId={currentStudyPlanId}
-                schedules={mockStudyPlans}
-              />
-            </div>
+            {#if data.detail}
+              <div class="flex shrink-0 items-center">
+                <EditSchedule
+                  class="gap-2 lg:gap-0"
+                  bind:currentScheduleId={
+                    () => data.detail?.plan.id ?? '', (id) => switchPlan(id)
+                  }
+                  schedules={data.plans.map((p) => ({ id: p.id, name: p.name }))}
+                  onAddSchedule={openCreate}
+                />
+              </div>
+            {/if}
           </div>
         </div>
 
-        <div class="flex flex-col gap-10">
-          {#each mockYears as studyYear (studyYear.year)}
-            <section class="flex flex-col gap-4">
-              <h2 class="text-2xl font-bold text-black">
-                ปี {studyYear.year} ปีการศึกษา {studyYear.academicYear}
-              </h2>
-              <div class="flex flex-col gap-6">
-                {#each studyYear.terms as term (term.TermName)}
-                  <StudyPlanTerm
-                    TermName={term.TermName}
-                    RequiredFacultyCredits={term.RequiredFacultyCredits}
-                    RequiredFacultyCreditsTarget={term.RequiredFacultyCreditsTarget}
-                    getEdCredit={term.getEdCredit}
-                    getEdCreditTarget={term.getEdCreditTarget}
-                    totalCredits={term.totalCredits}
-                    totalCreditsTarget={term.totalCreditsTarget}
-                    courses={term.courses}
-                  />
-                {/each}
-              </div>
-            </section>
-          {/each}
-        </div>
+        {#if !data.detail}
+          <div
+            class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
+          >
+            <p>ยังไม่มีแผนการเรียน</p>
+            <Button
+              class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              onclick={openCreate}
+            >
+              สร้างแผนการเรียน
+            </Button>
+          </div>
+        {:else if years.length === 0}
+          <div class="py-20 text-center text-gray-500">
+            แผนการเรียนนี้ยังไม่มีรายวิชา
+          </div>
+        {:else}
+          <div class="flex flex-col gap-10">
+            {#each years as studyYear (studyYear.year)}
+              <section class="flex flex-col gap-4">
+                <h2 class="text-2xl font-bold text-black">
+                  ปี {studyYear.year}
+                </h2>
+                <div class="flex flex-col gap-6">
+                  {#each studyYear.terms as term (term.TermName)}
+                    <StudyPlanTerm
+                      TermName={term.TermName}
+                      totalCredits={term.totalCredits}
+                      courses={term.courses}
+                    />
+                  {/each}
+                </div>
+              </section>
+            {/each}
+          </div>
+        {/if}
       </div>
     </AppSidebar>
   </div>
 </div>
+
+{#if creating}
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+    role="presentation"
+    onclick={(e) => e.target === e.currentTarget && (creating = false)}
+    onkeydown={(e) => e.key === 'Escape' && (creating = false)}
+  >
+    <div
+      class="flex w-full max-w-md flex-col gap-5 rounded-2xl bg-white p-6"
+      role="dialog"
+      aria-modal="true"
+      tabindex="-1"
+    >
+      <h2 class="text-xl font-bold text-black">สร้างแผนการเรียน</h2>
+
+      <label class="flex flex-col gap-2">
+        <span class="text-sm text-[#353745]">ชื่อแผน</span>
+        <Input bind:value={newName} placeholder="เช่น แผนการเรียน 1" />
+      </label>
+
+      <div class="flex flex-col gap-2">
+        <span class="text-sm text-[#353745]">หลักสูตร</span>
+        <div class="flex gap-3">
+          {#each STUDY_PROGRAMS as program (program)}
+            <Button
+              variant={newProgram === program ? 'solid' : 'outlined'}
+              color="neutral"
+              class={newProgram === program
+                ? 'flex-1 bg-[#4A70C6] text-white'
+                : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+              onclick={() => (newProgram = program)}
+            >
+              {studyProgramMapper(program, locale.current)}
+            </Button>
+          {/each}
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3">
+        <Button
+          variant="outlined"
+          color="neutral"
+          onclick={() => (creating = false)}
+        >
+          ยกเลิก
+        </Button>
+        <Button
+          class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+          disabled={!newName.trim() || !newProgram || submitting}
+          onclick={createPlan}
+        >
+          สร้าง
+        </Button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 {#snippet CreditContent(collapsible = true)}
   <div>

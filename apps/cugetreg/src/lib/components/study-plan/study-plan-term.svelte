@@ -19,12 +19,14 @@
 
   interface StudyPlanTermProps {
     TermName: string;
-    RequiredFacultyCredits: number;
-    RequiredFacultyCreditsTarget: number;
-    getEdCredit: number;
-    getEdCreditTarget: number;
+    // Per-category breakdowns are curriculum-derived and optional; when omitted
+    // the term header shows only the total credit count.
+    RequiredFacultyCredits?: number;
+    RequiredFacultyCreditsTarget?: number;
+    getEdCredit?: number;
+    getEdCreditTarget?: number;
     totalCredits: number;
-    totalCreditsTarget: number;
+    totalCreditsTarget?: number;
     courses: StudyPlanCourse[];
     open?: boolean;
     onAddCourse?: () => void;
@@ -64,12 +66,16 @@
     <div
       class="flex flex-1 items-center justify-end gap-14 text-[18px] font-medium text-[#253A70]"
     >
-      <p>
-        วิชาบังคับคณะ {RequiredFacultyCredits}/{RequiredFacultyCreditsTarget}
-      </p>
-      <p>Gen-Ed {getEdCredit}/{getEdCreditTarget}</p>
+      {#if RequiredFacultyCreditsTarget !== undefined}
+        <p>
+          วิชาบังคับคณะ {RequiredFacultyCredits ?? 0}/{RequiredFacultyCreditsTarget}
+        </p>
+      {/if}
+      {#if getEdCreditTarget !== undefined}
+        <p>Gen-Ed {getEdCredit ?? 0}/{getEdCreditTarget}</p>
+      {/if}
       <p class="rounded-full bg-white px-6 py-2">
-        หน่วยกิตรวม {totalCredits}/{totalCreditsTarget}
+        หน่วยกิตรวม {totalCredits}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
       </p>
       <ChevronUp
         size={24}

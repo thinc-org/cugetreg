@@ -293,6 +293,44 @@
     }
   }
 
+  let importingFromCart = $state(false);
+
+  // Imports every course the user's real schedule has for this semester —
+  // shortcut: no per-course picker yet, so it's all-or-nothing; upgrade to a
+  // checklist if students need to import only some of them.
+  async function addFromCart(yearOfStudy: number, semester: Semester) {
+    const planId = data.detail?.plan.id;
+    const categoryId = categoryForCourse('NO');
+    if (!planId || !categoryId || importingFromCart) return;
+    importingFromCart = true;
+    try {
+      const candidatesRes = await api.get(
+        `/study-plans/${planId}/cart-candidates`,
+        { params: { semester } },
+      );
+      const candidates = candidatesRes.data.data as { cartItemId: string }[];
+      if (candidates.length === 0) {
+        toast.error('No matching courses in your main timetable', {
+          position: 'bottom-right',
+        });
+        return;
+      }
+      await api.post(`/study-plans/${planId}/items/from-cart`, {
+        yearOfStudy,
+        semester,
+        categoryId,
+        cartItemIds: candidates.map((c) => c.cartItemId),
+      });
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to import from your timetable', {
+        position: 'bottom-right',
+      });
+    } finally {
+      importingFromCart = false;
+    }
+  }
+
   const userCart = getUserCartStore();
   const cartPromise = getContext<CartPromise>(CART_PROMISE_KEY);
   const cartSelection = getCartSelectionController();
@@ -723,6 +761,8 @@
                           courseNo,
                           genEdType,
                         )}
+                      onAddFromCart={() =>
+                        addFromCart(studyYear.year, term.semester)}
                       onRemoveCourse={removeItem}
                     />
                   {/each}

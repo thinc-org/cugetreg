@@ -40,6 +40,7 @@
     studyProgram: StudyProgram;
     semester: Semester;
     onAddCourse: (courseNo: string, genEdType: GenEdType) => void;
+    onAddFromCart: () => void;
     onRemoveCourse?: (id: string) => void;
     class?: string;
   }
@@ -54,6 +55,7 @@
     studyProgram,
     semester,
     onAddCourse,
+    onAddFromCart,
     onRemoveCourse,
     class: className = '',
   }: StudyPlanTermProps = $props();
@@ -106,6 +108,7 @@
         {studyProgram}
         {semester}
         onSelectCourse={onAddCourse}
+        onAddFromMainTimetable={onAddFromCart}
       />
     </div>
   {/if}

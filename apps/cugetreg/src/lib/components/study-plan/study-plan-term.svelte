@@ -2,6 +2,11 @@
   import { ChevronUp } from '@lucide/svelte';
 
   import { cn } from '@cugetreg/utils';
+  import type {
+    GenEdType,
+    Semester,
+    StudyProgram,
+  } from '@cugetreg/zod-schemas';
 
   import StudyPlanCourseCard from './study-plan-course-card.svelte';
   import StudyPlanSelectCoursePopover from './study-plan-select-course-popover.svelte';
@@ -32,7 +37,9 @@
     totalCreditsTarget?: number;
     courses: StudyPlanCourse[];
     open?: boolean;
-    onAddCourse?: () => void;
+    studyProgram: StudyProgram;
+    semester: Semester;
+    onAddCourse: (courseNo: string, genEdType: GenEdType) => void;
     onRemoveCourse?: (id: string) => void;
     class?: string;
   }
@@ -44,6 +51,8 @@
     totalCreditsTarget,
     courses,
     open = $bindable(true),
+    studyProgram,
+    semester,
     onAddCourse,
     onRemoveCourse,
     class: className = '',
@@ -93,7 +102,11 @@
         />
       {/each}
 
-      <StudyPlanSelectCoursePopover onTriggerClick={onAddCourse} />
+      <StudyPlanSelectCoursePopover
+        {studyProgram}
+        {semester}
+        onSelectCourse={onAddCourse}
+      />
     </div>
   {/if}
 </section>

@@ -1,76 +1,42 @@
 <script lang="ts">
+  import { api } from '$lib/api';
+  import { ALLOWED_ACADEMIC_YEAR } from '$lib/semesterOptions';
+
   import { Plus, Search, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
 
   import { cn } from '@cugetreg/utils';
+  import type {
+    GenEdType,
+    Semester,
+    StudyProgram,
+  } from '@cugetreg/zod-schemas';
+  import type { GetCourseResponse } from '@cugetreg/zod-schemas/courses-response';
 
-  type CourseCategory = 'gened' | 'elective';
-  type CardColor = 'purple' | 'mint' | 'yellow';
-  type Filter = 'all' | CourseCategory;
-
-  interface SelectableCourse {
-    id: string;
-    CourseCode: string;
-    CourseName: string;
-    CourseCredit: number;
-    category: CourseCategory;
-    color: CardColor;
-  }
+  type Filter = 'all' | 'gened' | 'elective';
 
   interface StudyPlanSelectCoursePopoverProps {
-    courses?: SelectableCourse[];
+    studyProgram: StudyProgram;
+    semester: Semester;
     open?: boolean;
     onTriggerClick?: () => void;
-    onSelectCourse?: (id: string) => void;
-    onRemoveCourse?: (id: string) => void;
+    onSelectCourse: (courseNo: string, genEdType: GenEdType) => void;
     onAddFromMainTimetable?: () => void;
   }
 
-  const mockCourses: SelectableCourse[] = [
-    {
-      id: 'select-1',
-      CourseCode: '0000000',
-      CourseName: 'Course name',
-      CourseCredit: 6,
-      category: 'gened',
-      color: 'yellow',
-    },
-    {
-      id: 'select-2',
-      CourseCode: '0000000',
-      CourseName: 'Course name',
-      CourseCredit: 6,
-      category: 'elective',
-      color: 'purple',
-    },
-    {
-      id: 'select-3',
-      CourseCode: '0000000',
-      CourseName: 'Course name',
-      CourseCredit: 3,
-      category: 'elective',
-      color: 'mint',
-    },
-    {
-      id: 'select-4',
-      CourseCode: '0000000',
-      CourseName: 'Course name',
-      CourseCredit: 3,
-      category: 'gened',
-      color: 'yellow',
-    },
-  ];
-
   let {
-    courses = mockCourses,
+    studyProgram,
+    semester,
     open = $bindable(false),
     onTriggerClick,
     onSelectCourse,
-    onRemoveCourse,
     onAddFromMainTimetable,
   }: StudyPlanSelectCoursePopoverProps = $props();
 
   let filter = $state<Filter>('all');
+  let query = $state('');
+  let results = $state<GetCourseResponse['data']>([]);
+  let loading = $state(false);
 
   const filters: { value: Filter; label: string; class: string }[] = [
     { value: 'all', label: 'ทั้งหมด', class: 'border-[#353745]' },
@@ -78,26 +44,55 @@
     { value: 'elective', label: 'วิชาเลือก', class: 'border-teal-500' },
   ];
 
-  const colorClass: Record<CardColor, string> = {
-    purple: 'border-indigo-500 bg-indigo-100',
-    mint: 'border-teal-500 bg-teal-100',
-    yellow: 'border-yellow-500 bg-yellow-100',
-  };
+  // No per-plan academic year is stored yet, so search against the latest
+  // offered year — shortcut: seed/scraped course data may not cover every
+  // term, so unfilled terms simply show "ไม่พบรายวิชา".
+  const SEARCH_YEAR = ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
 
-  const filteredCourses = $derived(
-    filter === 'all'
-      ? courses
-      : courses.filter((course) => course.category === filter),
-  );
+  let requestId = 0;
+  async function search() {
+    const id = ++requestId;
+    loading = true;
+    try {
+      const res = await api.get<GetCourseResponse>('/courses', {
+        params: {
+          studyProgram,
+          academicYear: SEARCH_YEAR,
+          semester,
+          q: query || undefined,
+          genEdTypes: filter === 'gened' ? ('GENED' as GenEdType) : undefined,
+          limit: 30,
+        },
+      });
+      if (id !== requestId) return;
+      results = res.data.data;
+    } catch {
+      if (id === requestId) results = [];
+    } finally {
+      if (id === requestId) loading = false;
+    }
+  }
+
+  $effect(() => {
+    if (!open) return;
+    // re-run whenever filter/query change while open
+    void filter;
+    void query;
+    const t = setTimeout(search, 200);
+    return () => clearTimeout(t);
+  });
+
+  // "gened" is filtered server-side via genEdTypes; "elective" isn't a course
+  // attribute the API filters by, so it falls back to showing everything.
 </script>
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="flex min-h-[100px] w-[170px] flex-col items-center justify-center gap-3 rounded-[16px] border-2 border-[#4A70C6] bg-white text-[#353745] transition-colors hover:bg-blue-50"
+    class="flex h-[91px] w-[166px] flex-col items-center justify-center gap-2 rounded-[15px] border-2 border-[#4A70C6] bg-white text-[#353745] transition-colors hover:bg-blue-50"
     onclick={onTriggerClick}
   >
-    <Plus size={40} strokeWidth={2.5} class="text-[#4A70C6]" />
-    <span class="text-[16px] font-medium">เพิ่มรายวิชา</span>
+    <Plus size={32} strokeWidth={2.5} class="text-[#4A70C6]" />
+    <span class="text-[14px] font-medium">เพิ่มรายวิชา</span>
   </Popover.Trigger>
   <Popover.Portal>
     <Popover.Content
@@ -132,52 +127,44 @@
             {item.label}
           </button>
         {/each}
-        <button
-          type="button"
-          class="ml-auto flex size-8 items-center justify-center transition-colors hover:text-black"
-          aria-label="ค้นหารายวิชา"
-        >
-          <Search size={20} strokeWidth={2.5} />
-        </button>
+        <div class="ml-auto flex items-center gap-1">
+          <Search size={16} strokeWidth={2.5} class="text-neutral-400" />
+          <input
+            type="text"
+            bind:value={query}
+            placeholder="ค้นหา"
+            class="w-24 border-b border-neutral-300 text-[14px] outline-none"
+          />
+        </div>
       </div>
 
       <div
         class="-mr-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2"
       >
-        {#each filteredCourses as course (course.id)}
-          <div
-            class={cn(
-              'relative shrink-0 rounded-[16px] border-2 px-5 py-4',
-              colorClass[course.color],
-            )}
-          >
-            <button
-              type="button"
-              class="flex w-full flex-col text-left"
-              onclick={() => onSelectCourse?.(course.id)}
-            >
-              <span class="font-regular text-[16px] leading-6">
-                {course.CourseCode}
-              </span>
-              <span class="font-regular text-[16px] leading-6">
-                {course.CourseName}
-              </span>
-              <span class="font-regular mt-1 text-[16px] leading-6">
-                {course.CourseCredit} หน่วยกิต
-              </span>
-            </button>
-            <button
-              type="button"
-              class="absolute top-4 right-4 flex size-6 items-center justify-center transition-colors hover:text-black"
-              aria-label="ลบรายวิชา"
-              onclick={() => onRemoveCourse?.(course.id)}
-            >
-              <X size={20} strokeWidth={3} />
-            </button>
-          </div>
+        {#if loading}
+          <p class="py-8 text-center text-neutral-400">กำลังค้นหา...</p>
         {:else}
-          <p class="py-8 text-center text-neutral-400">ไม่พบรายวิชา</p>
-        {/each}
+          {#each results as course (course.course.courseNo)}
+            <button
+              type="button"
+              class="flex w-full shrink-0 flex-col rounded-[16px] border-2 border-[#4A70C6] px-5 py-4 text-left hover:bg-blue-50"
+              onclick={() =>
+                onSelectCourse(course.course.courseNo, course.course.genEdType)}
+            >
+              <span class="text-[14px] leading-5">
+                {course.course.courseNo}
+              </span>
+              <span class="truncate text-[14px] leading-5">
+                {course.courseInfo.courseNameTh}
+              </span>
+              <span class="text-[14px] leading-5">
+                {course.courseInfo.credit} หน่วยกิต
+              </span>
+            </button>
+          {:else}
+            <p class="py-8 text-center text-neutral-400">ไม่พบรายวิชา</p>
+          {/each}
+        {/if}
       </div>
 
       <button

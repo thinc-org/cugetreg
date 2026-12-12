@@ -38,7 +38,11 @@
     type FacultyId,
     UNKNOWN_FACULTY,
   } from '@cugetreg/utils/faculty';
-  import type { Semester, StudyProgram } from '@cugetreg/zod-schemas';
+  import type {
+    GenEdType,
+    Semester,
+    StudyProgram,
+  } from '@cugetreg/zod-schemas';
 
   import type { PageProps } from './$types';
 
@@ -233,6 +237,59 @@
       toast.error('Failed to remove course', { position: 'bottom-right' });
     } finally {
       removing = false;
+    }
+  }
+
+  // Which of the plan's categories a newly picked course lands in: a Gen-Ed
+  // course goes to the category named "Gen Ed" (case-insensitive) if the plan
+  // has one, everything else goes to the first non-Gen-Ed category — the plan
+  // always has at least one (curriculum copy-in, or the 4 custom categories).
+  function categoryForCourse(genEdType: GenEdType) {
+    const categories = data.detail?.categories ?? [];
+    const isGenEd = genEdType !== 'NO';
+    const genEdCategory = categories.find((c) => /gen.?ed/i.test(c.name));
+    if (isGenEd && genEdCategory) return genEdCategory.id;
+    return categories.find((c) => c !== genEdCategory)?.id ?? categories[0]?.id;
+  }
+
+  let addingCourse = $state(false);
+
+  async function addCourse(
+    yearOfStudy: number,
+    semester: Semester,
+    courseNo: string,
+    genEdType: GenEdType,
+  ) {
+    const planId = data.detail?.plan.id;
+    const categoryId = categoryForCourse(genEdType);
+    if (!planId || !categoryId || addingCourse) {
+      if (!categoryId) {
+        toast.error('This plan has no category to add courses to', {
+          position: 'bottom-right',
+        });
+      }
+      return;
+    }
+    addingCourse = true;
+    try {
+      await api.post(`/study-plans/${planId}/items`, {
+        courseNo,
+        yearOfStudy,
+        semester,
+        categoryId,
+      });
+      await invalidateAll();
+    } catch (err) {
+      const code = (err as { response?: { data?: { error?: string } } })
+        .response?.data?.error;
+      toast.error(
+        code === 'COURSE_ALREADY_IN_PLAN'
+          ? 'This course is already in the plan'
+          : 'Failed to add course',
+        { position: 'bottom-right' },
+      );
+    } finally {
+      addingCourse = false;
     }
   }
 
@@ -657,6 +714,15 @@
                       totalCredits={term.totalCredits}
                       courses={term.courses}
                       open={term.hasItems || term.semester !== 'SUMMER'}
+                      studyProgram={data.detail.plan.studyProgram}
+                      semester={term.semester}
+                      onAddCourse={(courseNo, genEdType) =>
+                        addCourse(
+                          studyYear.year,
+                          term.semester,
+                          courseNo,
+                          genEdType,
+                        )}
                       onRemoveCourse={removeItem}
                     />
                   {/each}

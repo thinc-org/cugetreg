@@ -74,6 +74,8 @@
   // still show their "เพิ่มรายวิชา" button; the plan's items drop into their slots.
   const years = $derived.by(() => {
     const items = data.detail?.items ?? [];
+    const categories = data.detail?.categories ?? [];
+    const creditTargets = data.detail?.creditTargets ?? [];
     const extra = data.detail?.plan.extraTerms ?? 0;
     const yearCount = BASE_YEARS + Math.ceil(extra / TERMS.length);
     return Array.from({ length: yearCount }, (_, i) => i + 1).map((year) => ({
@@ -82,10 +84,26 @@
         const termItems = items.filter(
           (i) => i.yearOfStudy === year && i.semester === semester,
         );
+        // Only targets scoped to this exact (year, semester) show as a badge —
+        // matches the design, where e.g. summer terms drop the faculty-credit
+        // badge because no target is scoped to them.
+        const categoryBadges = creditTargets
+          .filter((t) => t.yearOfStudy === year && t.semester === semester)
+          .map((t) => {
+            const current = termItems
+              .filter((i) => i.categoryId === t.categoryId)
+              .reduce((sum, i) => sum + Number(i.course.credit || 0), 0);
+            return {
+              label: categories.find((c) => c.id === t.categoryId)?.name ?? '',
+              current,
+              target: t.targetCredit,
+            };
+          });
         return {
           semester,
           TermName: SEMESTER_LABEL[semester],
           hasItems: termItems.length > 0,
+          categoryBadges,
           totalCredits: termItems.reduce(
             (sum, i) => sum + Number(i.course.credit || 0),
             0,
@@ -432,6 +450,7 @@
                   {#each studyYear.terms as term (term.TermName)}
                     <StudyPlanTerm
                       TermName={term.TermName}
+                      categoryBadges={term.categoryBadges}
                       totalCredits={term.totalCredits}
                       courses={term.courses}
                       open={term.hasItems || term.semester !== 'SUMMER'}

@@ -17,14 +17,17 @@
     removable?: boolean;
   }
 
+  interface CategoryBadge {
+    label: string;
+    current: number;
+    target: number;
+  }
+
   interface StudyPlanTermProps {
     TermName: string;
-    // Per-category breakdowns are curriculum-derived and optional; when omitted
-    // the term header shows only the total credit count.
-    RequiredFacultyCredits?: number;
-    RequiredFacultyCreditsTarget?: number;
-    getEdCredit?: number;
-    getEdCreditTarget?: number;
+    // One badge per credit target scoped to this term (e.g. "วิชาบังคับคณะ 12/19").
+    // Empty when the plan has no term-scoped targets for this term.
+    categoryBadges?: CategoryBadge[];
     totalCredits: number;
     totalCreditsTarget?: number;
     courses: StudyPlanCourse[];
@@ -36,10 +39,7 @@
 
   let {
     TermName,
-    RequiredFacultyCredits,
-    RequiredFacultyCreditsTarget,
-    getEdCredit,
-    getEdCreditTarget,
+    categoryBadges = [],
     totalCredits,
     totalCreditsTarget,
     courses,
@@ -66,15 +66,9 @@
     <div
       class="flex flex-1 items-center justify-end gap-14 text-[18px] font-medium text-[#324376]"
     >
-      {#if RequiredFacultyCreditsTarget !== undefined}
-        <p>
-          วิชาบังคับคณะ {RequiredFacultyCredits ??
-            0}/{RequiredFacultyCreditsTarget}
-        </p>
-      {/if}
-      {#if getEdCreditTarget !== undefined}
-        <p>Gen-Ed {getEdCredit ?? 0}/{getEdCreditTarget}</p>
-      {/if}
+      {#each categoryBadges as badge (badge.label)}
+        <p>{badge.label} {badge.current}/{badge.target}</p>
+      {/each}
       <p class="rounded-full bg-white px-6 py-2">
         หน่วยกิตรวม {totalCredits}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
       </p>

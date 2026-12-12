@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
+  import { api } from '$lib/api';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import StudyPlanCreditProgress from '$lib/components/study-plan/study-plan-credit-progress.svelte';
   import StudyPlanFavoriteCourseList from '$lib/components/study-plan/study-plan-favorite-course-list.svelte';
   import StudyPlanTerm from '$lib/components/study-plan/study-plan-term.svelte';
+  import { studyProgramMapper } from '$lib/mapper';
   import { getCartSelectionController } from '$lib/stores/cart-selection.svelte';
   import {
     CART_PROMISE_KEY,
@@ -22,10 +25,6 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { slide } from 'svelte/transition';
   import toast from 'svelte-french-toast';
-
-  import { goto } from '$app/navigation';
-  import { api } from '$lib/api';
-  import { studyProgramMapper } from '$lib/mapper';
 
   import { Button } from '@cugetreg/ui/atoms/button';
   import { Input } from '@cugetreg/ui/atoms/input';
@@ -57,33 +56,25 @@
     SECOND: 'เทอม 2',
     SUMMER: 'ภาคฤดูร้อน',
   };
-  const SEMESTER_ORDER: Record<Semester, number> = {
-    FIRST: 1,
-    SECOND: 2,
-    SUMMER: 3,
-  };
+  const SEMESTER_ORDER: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
 
   // Group the plan's items into years → terms, deriving each term's credit total
   // from its courses. The faculty/gen-ed breakdown is curriculum-derived and not
   // served by this endpoint yet, so it's left off the term header for now.
   const years = $derived.by(() => {
     const items = data.detail?.items ?? [];
-    type Item = (typeof items)[number];
-    const byYear = new Map<number, Map<Semester, Item[]>>();
-    for (const item of items) {
-      const terms = byYear.get(item.yearOfStudy) ?? new Map<Semester, Item[]>();
-      const term = terms.get(item.semester) ?? [];
-      term.push(item);
-      terms.set(item.semester, term);
-      byYear.set(item.yearOfStudy, terms);
-    }
-    return [...byYear.entries()]
-      .sort(([a], [b]) => a - b)
-      .map(([year, terms]) => ({
+    const yearNums = [...new Set(items.map((i) => i.yearOfStudy))].sort(
+      (a, b) => a - b,
+    );
+    return yearNums.map((year) => {
+      const yearItems = items.filter((i) => i.yearOfStudy === year);
+      return {
         year,
-        terms: [...terms.entries()]
-          .sort(([a], [b]) => SEMESTER_ORDER[a] - SEMESTER_ORDER[b])
-          .map(([semester, termItems]) => ({
+        terms: SEMESTER_ORDER.filter((s) =>
+          yearItems.some((i) => i.semester === s),
+        ).map((semester) => {
+          const termItems = yearItems.filter((i) => i.semester === semester);
+          return {
             TermName: SEMESTER_LABEL[semester],
             totalCredits: termItems.reduce(
               (sum, i) => sum + Number(i.course.credit || 0),
@@ -98,8 +89,10 @@
                   : i.course.courseNameTh,
               CourseCredit: Number(i.course.credit || 0),
             })),
-          })),
-      }));
+          };
+        }),
+      };
+    });
   });
 
   // --- plan selection + creation ---------------------------------------------
@@ -355,7 +348,10 @@
                   bind:currentScheduleId={
                     () => data.detail?.plan.id ?? '', (id) => switchPlan(id)
                   }
-                  schedules={data.plans.map((p) => ({ id: p.id, name: p.name }))}
+                  schedules={data.plans.map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                  }))}
                   onAddSchedule={openCreate}
                 />
               </div>

@@ -68,7 +68,8 @@
     >
       {#if RequiredFacultyCreditsTarget !== undefined}
         <p>
-          วิชาบังคับคณะ {RequiredFacultyCredits ?? 0}/{RequiredFacultyCreditsTarget}
+          วิชาบังคับคณะ {RequiredFacultyCredits ??
+            0}/{RequiredFacultyCreditsTarget}
         </p>
       {/if}
       {#if getEdCreditTarget !== undefined}

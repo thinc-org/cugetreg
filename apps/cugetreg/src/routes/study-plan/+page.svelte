@@ -398,32 +398,69 @@
     },
   ] as const;
 
-  const mockCreditProgress = [
-    {
-      label: 'Credit',
-      current: 125,
-      target: 180,
-      color: '#4A70C6',
-    },
-    {
-      label: 'วิชาเลือกคณะ',
-      current: 51,
-      target: 99,
-      color: '#29CDB0',
-    },
-    {
-      label: 'Gen ed',
-      current: 30,
-      target: 99,
-      color: '#FACC3D',
-    },
-    {
-      label: 'วิชาเสรี',
-      current: 40,
-      target: 99,
-      color: '#7D68F5',
-    },
-  ] as const;
+  const CREDIT_COLORS = ['#4A70C6', '#29CDB0', '#FACC3D', '#7D68F5', '#F472B6'];
+
+  // Plan-wide credit targets (no yearOfStudy/semester) drive the sidebar —
+  // the "หน่วยกิตรวม" category sums every item in the plan regardless of
+  // category, the rest sum only their own category's items.
+  const creditProgress = $derived.by(() => {
+    const categories = data.detail?.categories ?? [];
+    const items = data.detail?.items ?? [];
+    const planWide = (data.detail?.creditTargets ?? []).filter(
+      (t) => t.yearOfStudy === null && t.semester === null,
+    );
+    return planWide.map((t, i) => {
+      const category = categories.find((c) => c.id === t.categoryId);
+      const current = (
+        category?.name === 'หน่วยกิตรวม'
+          ? items
+          : items.filter((it) => it.categoryId === t.categoryId)
+      ).reduce((sum, it) => sum + Number(it.course.credit || 0), 0);
+      return {
+        id: t.id,
+        label: category?.name ?? '',
+        current,
+        target: t.targetCredit,
+        color: CREDIT_COLORS[i % CREDIT_COLORS.length],
+      };
+    });
+  });
+
+  let editingCredits = $state(false);
+  let creditDraft = $state<Record<string, number>>({});
+  let savingCredits = $state(false);
+
+  function openEditCredits() {
+    creditDraft = Object.fromEntries(
+      creditProgress.map((c) => [c.id, c.target]),
+    );
+    editingCredits = true;
+  }
+
+  async function saveCredits() {
+    const planId = data.detail?.plan.id;
+    if (!planId || savingCredits) return;
+    savingCredits = true;
+    try {
+      await Promise.all(
+        creditProgress
+          .filter((c) => creditDraft[c.id] !== c.target)
+          .map((c) =>
+            api.patch(`/study-plans/${planId}/custom-credit-targets/${c.id}`, {
+              targetCredit: creditDraft[c.id],
+            }),
+          ),
+      );
+      editingCredits = false;
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to save credit targets', {
+        position: 'bottom-right',
+      });
+    } finally {
+      savingCredits = false;
+    }
+  }
 </script>
 
 <div class="relative flex h-full flex-col overflow-hidden bg-white">
@@ -818,13 +855,25 @@
         transition:slide={{ duration: 250, easing: cubicOut }}
       >
         <div class="flex flex-col gap-7">
-          {#each mockCreditProgress as item (item.label)}
-            <StudyPlanCreditProgress
-              label={item.label}
-              current={item.current}
-              target={item.target}
-              color={item.color}
-            />
+          {#each creditProgress as item (item.id)}
+            {#if editingCredits}
+              <label class="flex items-center justify-between gap-3 text-sm">
+                <span>{item.label}</span>
+                <input
+                  type="number"
+                  min="0"
+                  bind:value={creditDraft[item.id]}
+                  class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
+                />
+              </label>
+            {:else}
+              <StudyPlanCreditProgress
+                label={item.label}
+                current={item.current}
+                target={item.target}
+                color={item.color}
+              />
+            {/if}
           {/each}
         </div>
 
@@ -837,13 +886,25 @@
           >
             คำนวณเกรด
           </Button>
-          <Button
-            variant="outlined"
-            color="neutral"
-            class="h-12 flex-1 text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
-          >
-            คืนค่าเดิม
-          </Button>
+          {#if editingCredits}
+            <Button
+              class="h-12 flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              disabled={savingCredits}
+              onclick={saveCredits}
+            >
+              ยืนยัน
+            </Button>
+          {:else}
+            <Button
+              variant="outlined"
+              color="neutral"
+              class="h-12 flex-1 text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
+              disabled={creditProgress.length === 0}
+              onclick={openEditCredits}
+            >
+              แก้ไข
+            </Button>
+          {/if}
         </div>
       </div>
     {/if}

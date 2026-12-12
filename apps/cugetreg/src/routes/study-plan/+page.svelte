@@ -123,7 +123,7 @@
       creating = false;
       await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
     } catch {
-      toast.error('สร้างแผนการเรียนไม่สำเร็จ');
+      toast.error('Failed to create study plan', { position: 'bottom-right' });
     } finally {
       submitting = false;
     }

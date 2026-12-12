@@ -530,9 +530,15 @@
               >
                 คืนค่าเดิม
               </Button>
-              <Button class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]">
-                คำนวนเกรด
-              </Button>
+              {#if data.detail}
+                <Button
+                  class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+                  onclick={() =>
+                    goto(`/study-plan/grades?planId=${data.detail?.plan.id}`)}
+                >
+                  คำนวนเกรด
+                </Button>
+              {/if}
             </div>
           </div>
 
@@ -825,6 +831,9 @@
         <div class="flex gap-7">
           <Button
             class="h-12 flex-[2] bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+            onclick={() =>
+              data.detail &&
+              goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
           >
             คำนวณเกรด
           </Button>

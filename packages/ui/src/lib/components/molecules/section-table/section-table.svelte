@@ -131,13 +131,17 @@
 	<Table class={`w-full border-separate border-spacing-0 text-left ${className ?? ''}`}>
 		<TableHeader class="bg-surface-container-lowest">
 			<TableRow class="text-xs font-semibold tracking-[0.15px] sm:text-base">
-				<TableHead class="border-surface-container-low text-primary">{t('sectionHeader')}</TableHead>
+				<TableHead class="border-surface-container-low text-primary">{t('sectionHeader')}</TableHead
+				>
 				<TableHead class="border-surface-container-low text-primary">{t('seats')}</TableHead>
 				<TableHead class="border-surface-container-low text-primary">{t('instructor')}</TableHead>
 				<TableHead class="border-surface-container-low text-primary">{t('schedule')}</TableHead>
 				<TableHead class="border-surface-container-low text-primary">{t('room')}</TableHead>
-				<TableHead class="border-r-0 border-surface-container-low text-primary">{t('type')}</TableHead>
-				<TableHead class="border-r-0 border-l-0 text-right border-surface-container-low text-primary"
+				<TableHead class="border-surface-container-low text-primary border-r-0"
+					>{t('type')}</TableHead
+				>
+				<TableHead
+					class="border-surface-container-low text-primary border-r-0 border-l-0 text-right"
 				></TableHead>
 			</TableRow>
 		</TableHeader>

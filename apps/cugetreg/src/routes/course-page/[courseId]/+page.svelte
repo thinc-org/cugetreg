@@ -1092,24 +1092,30 @@
       {/snippet}
       {#snippet panelContent({ openPanel, expanded })}
         {@const isLoggedIn = Boolean($session.data)}
-        {#if (expanded || openPanel === 'sidebar') && isLoggedIn}
+        {#if expanded || openPanel === 'sidebar'}
           <div
             bind:this={timetableSection}
             class="relative mb-6 flex flex-col gap-2"
           >
-            <SelectTimetable
-              options={$userCart.cartList?.map((item) => ({
-                name: item.name,
-                id: item.id,
-              })) ?? []}
-              bind:value={
-                () => cartSelection.selectedId,
-                (id) => void cartSelection.select(id)
-              }
-              semester={$userCart.currentCart.semester}
-              semesterType={$userCart.currentCart.studyProgram}
-              academicYear={$userCart.currentCart.academicYear}
-            />
+            {#if !isLoggedIn}
+              <SelectTimetable
+                onLoginClick={() => (loginPopupState.show = true)}
+              />
+            {:else}
+              <SelectTimetable
+                options={$userCart.cartList?.map((item) => ({
+                  name: item.name,
+                  id: item.id,
+                })) ?? []}
+                bind:value={
+                  () => cartSelection.selectedId,
+                  (id) => void cartSelection.select(id)
+                }
+                semester={$userCart.currentCart.semester}
+                semesterType={$userCart.currentCart.studyProgram}
+                academicYear={$userCart.currentCart.academicYear}
+              />
+            {/if}
           </div>
           <hr class="mb-0 border-t border-neutral-100" />
         {/if}

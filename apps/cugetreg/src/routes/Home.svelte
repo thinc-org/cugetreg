@@ -609,26 +609,22 @@
           section header in the collapsed panel. These are pure layout offsets:
           nothing recomputes them, so the icons never shift when a section is
           opened or closed. Tune the three values if the headers change height.
-          Logged out there is no timetable selector, so the menu icon is hidden,
-          the filter icon takes the top slot and the panel is padded to match.
         -->
-        {#if $session.data}
-          <Sidebar.MenuItem>
-            <div class="-mt-[0px]">
-              <Sidebar.MenuButton
-                onclick={toggleSidebar}
-                isActive={sidebarExpanded && activePanel === 'sidebar'}
-                size="lg"
-                tooltipContent={t('menu')}
-                class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
-              >
-                <Menu size="20" strokeWidth={2.5} />
-              </Sidebar.MenuButton>
-            </div>
-          </Sidebar.MenuItem>
-        {/if}
         <Sidebar.MenuItem>
-          <div class={$session.data ? 'mt-[18px]' : 'mt-0'}>
+          <div class="-mt-[0px]">
+            <Sidebar.MenuButton
+              onclick={toggleSidebar}
+              isActive={sidebarExpanded && activePanel === 'sidebar'}
+              size="lg"
+              tooltipContent={t('menu')}
+              class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+            >
+              <Menu size="20" strokeWidth={2.5} />
+            </Sidebar.MenuButton>
+          </div>
+        </Sidebar.MenuItem>
+        <Sidebar.MenuItem>
+          <div class="mt-[18px]">
             <Sidebar.MenuButton
               onclick={focusFilter}
               isActive={activePanel === 'filter_only'}
@@ -657,43 +653,46 @@
         {/if}
       {/snippet}
       {#snippet panelContent({ expanded })}
-        {#if expanded && $session.data}
+        {#if expanded}
           <div class="relative mb-6 flex flex-col gap-2">
-            {#await cartPromise}
-              <div
-                class="flex items-center justify-center gap-2 px-2 py-8 text-gray-400"
-              >
-                <Loader2 class="animate-spin" size={24} />
-                <span class="text-sm">{t('loadingTimetable')}</span>
-              </div>
-            {:then}
+            {#if !$session.data}
               <SelectTimetable
                 class="px-2 pt-5"
-                options={$userCart.cartList?.map((item) => ({
-                  name: item.name,
-                  id: item.id,
-                })) ?? []}
-                bind:value={
-                  () => cartSelection.selectedId,
-                  (id) => void handleCartSelection(id)
-                }
-                semester={$userCart.currentCart.semester}
-                semesterType={$userCart.currentCart.studyProgram}
-                academicYear={$userCart.currentCart.academicYear}
+                onLoginClick={() => (loginPopupState.show = true)}
               />
-            {:catch}
-              <div
-                class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"
-              >
-                {t('loadTimetableFailed')}
-              </div>
-            {/await}
+            {:else}
+              {#await cartPromise}
+                <div
+                  class="flex items-center justify-center gap-2 px-2 py-8 text-gray-400"
+                >
+                  <Loader2 class="animate-spin" size={24} />
+                  <span class="text-sm">{t('loadingTimetable')}</span>
+                </div>
+              {:then}
+                <SelectTimetable
+                  class="px-2 pt-5"
+                  options={$userCart.cartList?.map((item) => ({
+                    name: item.name,
+                    id: item.id,
+                  })) ?? []}
+                  bind:value={
+                    () => cartSelection.selectedId,
+                    (id) => void handleCartSelection(id)
+                  }
+                  semester={$userCart.currentCart.semester}
+                  semesterType={$userCart.currentCart.studyProgram}
+                  academicYear={$userCart.currentCart.academicYear}
+                />
+              {:catch}
+                <div
+                  class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"
+                >
+                  {t('loadTimetableFailed')}
+                </div>
+              {/await}
+            {/if}
           </div>
           <hr class="mb-6 border-t border-neutral-100" />
-        {/if}
-
-        {#if expanded && !$session.data}
-          <div class="h-[38px]"></div>
         {/if}
 
         {#if expanded}

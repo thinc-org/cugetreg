@@ -3,7 +3,14 @@ import { api } from '$lib/api';
 import { isCancel } from 'axios';
 import { SvelteSet, SvelteURLSearchParams } from 'svelte/reactivity';
 
-import type { Semester, SortBy, StudyProgram } from '@cugetreg/zod-schemas';
+import type {
+  GetCourseResponse,
+  Semester,
+  SortBy,
+  StudyProgram,
+} from '@cugetreg/zod-schemas';
+
+import { type HomeCourse, mapCourse } from './home-course';
 
 export interface CourseQuery {
   academicYear: number;
@@ -16,7 +23,7 @@ export interface CourseQuery {
   genEdTypes: string[];
   faculties: string[];
   days: string[];
-  assessment?: string;
+  assessment?: string[];
   credit?: string;
   timeStart?: string;
   timeEnd?: string;
@@ -24,37 +31,26 @@ export interface CourseQuery {
   favorite: boolean;
 }
 
-interface CourseResponse {
-  data?: unknown[];
-  total?: number;
-}
-
-interface CourseResultsOptions<T> {
+interface CourseResultsOptions {
   limit?: number;
-  mapCourse: (course: unknown) => T;
-  getKey: (course: T) => string;
 }
 
-export class CourseResults<T> {
-  courses = $state.raw<T[]>([]);
+export class CourseResults {
+  courses = $state.raw<HomeCourse[]>([]);
   isLoading = $state(false);
   hasMore = $state(true);
   totalResults = $state(0);
   error = $state<unknown>();
 
   readonly #limit: number;
-  readonly #mapCourse: (course: unknown) => T;
-  readonly #getKey: (course: T) => string;
 
   #query?: CourseQuery;
   #offset = 0;
   #generation = 0;
   #controller?: AbortController;
 
-  constructor({ limit = 20, mapCourse, getKey }: CourseResultsOptions<T>) {
+  constructor({ limit = 20 }: CourseResultsOptions = {}) {
     this.#limit = limit;
-    this.#mapCourse = mapCourse;
-    this.#getKey = getKey;
   }
 
   reset(query: CourseQuery) {
@@ -65,6 +61,7 @@ export class CourseResults<T> {
       genEdTypes: [...query.genEdTypes],
       faculties: [...query.faculties],
       days: [...query.days],
+      assessment: [...(query.assessment ?? [])],
     };
     this.#offset = 0;
     this.courses = [];
@@ -96,7 +93,7 @@ export class CourseResults<T> {
 
     try {
       const params = this.#createParams(query, requestedOffset);
-      const response = await api.get<CourseResponse>('/courses', {
+      const response = await api.get<GetCourseResponse>('/courses', {
         params,
         signal: controller.signal,
       });
@@ -106,7 +103,7 @@ export class CourseResults<T> {
       }
 
       const data = response.data.data ?? [];
-      const mapped = data.map(this.#mapCourse);
+      const mapped = data.map(mapCourse);
 
       this.totalResults = response.data.total ?? 0;
       this.#offset = requestedOffset + data.length;
@@ -117,10 +114,12 @@ export class CourseResults<T> {
         return;
       }
 
-      const existingKeys = new SvelteSet(this.courses.map(this.#getKey));
+      const existingKeys = new SvelteSet(
+        this.courses.map((course) => course.course.id),
+      );
       this.courses = [
         ...this.courses,
-        ...mapped.filter((course) => !existingKeys.has(this.#getKey(course))),
+        ...mapped.filter((course) => !existingKeys.has(course.course.id)),
       ];
     } catch (error) {
       if (isCancel(error)) return;
@@ -150,12 +149,15 @@ export class CourseResults<T> {
 
     if (query.search) params.set('q', query.search);
     if (query.noPrereq) params.set('noPrereq', 'true');
-    if (query.assessment) params.set('assessment', query.assessment);
     if (query.credit) params.set('credit', query.credit);
     if (query.timeStart) params.set('timeStart', query.timeStart);
     if (query.timeEnd) params.set('timeEnd', query.timeEnd);
     if (query.fitCartId) params.set('fitCartId', query.fitCartId);
     if (query.favorite) params.set('favorite', 'true');
+
+    for (const assessment of query.assessment ?? []) {
+      params.append('assessment', assessment);
+    }
 
     for (const genEd of query.genEdTypes) {
       params.append('genEdTypes', genEd);

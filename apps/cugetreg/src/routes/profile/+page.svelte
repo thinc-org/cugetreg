@@ -3,7 +3,6 @@
   import { resolve } from '$app/paths';
   import { api } from '$lib/api';
   import { tryCatch } from '$lib/async-handler';
-  import { GOOGLE_FORM_URL } from '$lib/constants';
   import {
     getSemesterShortOptions,
     getYearOptions,
@@ -14,10 +13,14 @@
   import { convertSchedulesInfo } from '$lib/utils/scheduleInfo';
   import { convertUserInfo } from '$lib/utils/user';
 
-  import { TriangleAlert } from '@lucide/svelte';
   import { onMount, untrack } from 'svelte';
 
   import { Modal } from '@cugetreg/ui/atoms/modal';
+  import {
+    defineMessages,
+    useLocale,
+    useTranslations,
+  } from '@cugetreg/ui/i18n';
   import { ConfirmDeleteSchedule } from '@cugetreg/ui/molecules/confirm-delete-schedule';
   import {
     CreateTimetable,
@@ -33,7 +36,11 @@
     type FacultyId,
     UNKNOWN_FACULTY,
   } from '@cugetreg/utils/faculty';
-  import type { ReviewStatus } from '@cugetreg/zod-schemas';
+  import type {
+    CartSchema,
+    ReviewSchema,
+    ReviewStatus,
+  } from '@cugetreg/zod-schemas';
   import {
     ListCartsResponseSchema,
     UpdateUserInfoResponseSchema,
@@ -60,6 +67,14 @@
     term: string;
   }
 
+  const locale = useLocale();
+  const t = useTranslations(
+    defineMessages({
+      th: { schedules: 'ตารางเรียน' },
+      en: { schedules: 'Schedules' },
+    }),
+  );
+
   const { changeCartVisibility, deleteCart, createCart } = useCartActions();
   const cartSelection = getCartSelectionController();
 
@@ -67,29 +82,32 @@
   let personalInfo = $state(untrack(() => data.user));
 
   let items = $state<ScheduleItem[]>([]);
-  let reviews = $state<Review[]>([]);
+  // Raw API data, kept so localized labels can be rebuilt when the locale changes.
+  let rawCarts: CartSchema[] = [];
+  let rawReviews = $state<ReviewSchema[]>([]);
+  const reviews: Review[] = $derived(
+    convertReviewInfos(rawReviews, locale.current),
+  );
+  let ratingStats = $state<number[] | undefined>(undefined);
 
   let editInfoPopupVisible = $state(false);
   let itemToDelete = $state<ScheduleItem | null>(null);
   let deleteItemPopupVisible = $state(false);
   let newDepartment = $state(untrack(() => personalInfo.department));
-  let page = $state(1);
-  const limit = 10;
-  let hasMoreReviews = $state(true);
-  let loadingReviews = $state(false);
-  let loadingSchedules = $state(true);
 
   let showCreateScheduleModal = $state(false);
-
-  let isMobile = $state(false);
 
   const faculty = $derived(
     FACULTIES[personalInfo.faculty as FacultyId] ?? UNKNOWN_FACULTY,
   );
 
+  const facultyName = $derived(
+    locale.current === 'en' ? faculty.en : faculty.th,
+  );
+
   const parsedPersonalInfo = $derived({
     ...personalInfo,
-    faculty: faculty.th,
+    faculty: facultyName,
   });
 
   async function updateUser() {
@@ -112,21 +130,20 @@
   }
 
   async function fetchScheduleItems() {
-    loadingSchedules = true;
-
     const [res, error] = await tryCatch(api.get('/carts'));
 
     if (error || res.status !== 200) {
       console.error(error?.message);
-      loadingSchedules = false;
       return;
     }
 
     const { data } = ListCartsResponseSchema.parse(res.data);
-    const fetchedItems = convertSchedulesInfo(data);
+    rawCarts = data;
+    const fetchedItems = convertSchedulesInfo(
+      data,
+      untrack(() => locale.current),
+    );
     items = fetchedItems;
-
-    loadingSchedules = false;
   }
 
   async function changeVisibility(item: ScheduleItem, newChecked: boolean) {
@@ -143,15 +160,11 @@
     itemToDelete = null;
   }
 
-  async function fetchReviews(pageToFetch: number, replace = false) {
-    if (loadingReviews) return;
-    if (!replace && !hasMoreReviews) return;
-
-    loadingReviews = true;
-
+  async function fetchReviews() {
     const queryParams = new URLSearchParams({
-      page: pageToFetch.toString(),
-      limit: limit.toString(),
+      page: '1',
+      limit: '3',
+      includeRatings: 'true',
     });
     const [res, error] = await tryCatch(
       api.get(`/user/reviews?${queryParams.toString()}`),
@@ -159,27 +172,15 @@
 
     if (error || !res) {
       console.error(error?.message);
-      loadingReviews = false;
       return;
     }
 
-    const { totalReviews, reviews: data } = UserReviewResponseSchema.parse(
-      res.data,
-    );
-    const newReviews = convertReviewInfos(data);
+    const { ratingHistories: ratings, reviews: data } =
+      UserReviewResponseSchema.parse(res.data);
+    console.log(ratings);
+    ratingStats = ratings;
 
-    if (replace) reviews = newReviews;
-    else reviews.push(...newReviews);
-
-    hasMoreReviews = totalReviews === limit;
-    page = pageToFetch;
-
-    loadingReviews = false;
-  }
-
-  function loadMoreReviews() {
-    if (loadingReviews || !hasMoreReviews) return;
-    fetchReviews(page + 1);
+    rawReviews.push(...data);
   }
 
   const onClickItem = async (item: ScheduleItem) => {
@@ -228,23 +229,25 @@
     fetchScheduleItems();
   });
 
-  onMount(() => {
-    const isMobileQuery = window.matchMedia('(max-width: 768px)');
-    isMobile = isMobileQuery.matches;
-
-    const handleMediaQueryChange = (event: MediaQueryListEvent) => {
-      isMobile = event.matches;
-    };
-
-    isMobileQuery.addEventListener('change', handleMediaQueryChange);
-
-    return () => {
-      isMobileQuery.removeEventListener('change', handleMediaQueryChange);
-    };
+  // Rebuild the localized schedule subtitles in place when the locale changes,
+  // keeping any local edits (e.g. visibility) on the existing items.
+  $effect(() => {
+    const current = locale.current;
+    untrack(() => {
+      const subtitles = new Map(
+        convertSchedulesInfo(rawCarts, current).map((item) => [
+          item.id,
+          item.subtitle,
+        ]),
+      );
+      for (const item of items) {
+        item.subtitle = subtitles.get(item.id) ?? item.subtitle;
+      }
+    });
   });
 
   onMount(() => {
-    fetchReviews(1, true);
+    fetchReviews();
   });
 </script>
 
@@ -256,17 +259,11 @@
       class="flex w-full flex-col items-center gap-10 py-8 md:max-w-2xl lg:w-3/4 lg:max-w-lg lg:items-start lg:px-6"
     >
       <PersonalInfo onEdit={toggleEditInfo} {...parsedPersonalInfo} />
-      <RatingHistory
-        {reviews}
-        hasMore={hasMoreReviews}
-        loading={loadingReviews}
-        onLoadMore={loadMoreReviews}
-      />
+      <RatingHistory {reviews} histogram={ratingStats} />
     </div>
     <ScheduleList
-      heading="ตารางเรียน"
+      heading={t('schedules')}
       {items}
-      loading={loadingSchedules}
       {onClickItem}
       onClickButton={onClickAddSchedule}
       onDelete={onDeleteItem}
@@ -281,8 +278,7 @@
       bind:department={newDepartment}
       accountEmail={personalInfo.accountEmail}
       accountProvider={personalInfo.accountProvider}
-      faculty={FACULTIES[personalInfo.faculty as FacultyId].th ??
-        UNKNOWN_FACULTY}
+      faculty={facultyName}
       firstName={personalInfo.firstName}
       lastName={personalInfo.lastName}
       username={personalInfo.username}
@@ -300,7 +296,7 @@
   <Modal centered dim bind:show={showCreateScheduleModal}>
     <CreateTimetable
       yearOptions={getYearOptions()}
-      semesterOptions={getSemesterShortOptions()}
+      semesterOptions={getSemesterShortOptions(locale.current)}
       onConfirm={async (schedule: TimetableMetaData) => {
         try {
           goto(resolve('/schedule'));
@@ -319,13 +315,4 @@
       onCancel={() => (showCreateScheduleModal = false)}
     />
   </Modal>
-  <a
-    class="fixed right-6 bottom-6 z-50 inline-flex cursor-pointer items-center gap-1 rounded-full border-2 border-black px-2 py-1 md:gap-2 md:px-4"
-    href={GOOGLE_FORM_URL}
-    target="_blank"
-    rel="external noopener noreferrer"
-  >
-    <TriangleAlert size={isMobile ? 16 : 20} strokeWidth={1.5} color="black" />
-    <span class="text-[10px] text-black md:text-xs">แจ้งปัญหาการใช้งาน</span>
-  </a>
 </div>

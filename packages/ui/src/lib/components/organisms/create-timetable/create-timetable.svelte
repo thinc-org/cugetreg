@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		defineMessages,
+		semesterShortMessages,
+		studyProgramMessages,
+		useTranslations
+	} from '$lib/i18n';
+
 	import { untrack } from 'svelte';
 
 	import type { TimetableMetaData } from '.';
@@ -20,6 +27,12 @@
 		onConfirm?: (schedule: TimetableMetaData) => void;
 		yearOptions?: { value: string; label: string }[];
 		semesterOptions?: { value: string; label: string }[];
+		/** ล็อกระบบ/ปี/ภาคไว้ตามที่กำหนด แก้ไม่ได้ */
+		fixedTerm?: {
+			academicYear: number | string;
+			semester: 'FIRST' | 'SECOND' | 'SUMMER';
+			studyProgram: 'S' | 'I' | 'T';
+		};
 	}
 
 	let {
@@ -32,31 +45,78 @@
 			{ value: '2565', label: '2565' },
 			{ value: '2564', label: '2564' }
 		],
-		semesterOptions = [
-			{ value: 'FIRST', label: '1' },
-			{ value: 'SECOND', label: '2' },
-			{ value: 'SUMMER', label: 'ฤดูร้อน' }
-		]
+		semesterOptions: semesterOptionsProp,
+		fixedTerm
 	}: CreateTimetableProp = $props();
+
+	const t = useTranslations(
+		defineMessages({
+			th: {
+				heading: 'เพิ่มตารางเรียน',
+				settings: 'ตั้งค่า',
+				selectSystem: 'เลือกระบบ',
+				selectYear: 'เลือกปีการศึกษา',
+				selectSemester: 'เลือกภาคการศึกษา',
+				name: 'ชื่อตารางเรียน',
+				defaultName: 'ตารางเรียนแสนสนุก',
+				charCount: 'จำนวนตัวอักษร {count}/{max}',
+				public: 'เปิดเป็นสาธารณะ',
+				publicTooltip: 'เมื่อเปิดสาธารณะ จะสามารถแชร์ตารางเรียนนี้ได้ด้วยลิงก์',
+				cancel: 'ยกเลิก',
+				create: 'สร้าง'
+			},
+			en: {
+				heading: 'Add timetable',
+				settings: 'Settings',
+				selectSystem: 'Select program',
+				selectYear: 'Select academic year',
+				selectSemester: 'Select semester',
+				name: 'Timetable name',
+				defaultName: 'My fun timetable',
+				charCount: 'Characters {count}/{max}',
+				public: 'Make public',
+				publicTooltip: 'When public, this timetable can be shared via a link',
+				cancel: 'Cancel',
+				create: 'Create'
+			}
+		})
+	);
+	const tStudyProgram = useTranslations(studyProgramMessages);
+	const tSemester = useTranslations(semesterShortMessages);
+
+	const semesterOptions = $derived(
+		semesterOptionsProp ?? [
+			{ value: 'FIRST', label: tSemester('FIRST') },
+			{ value: 'SECOND', label: tSemester('SECOND') },
+			{ value: 'SUMMER', label: tSemester('SUMMER') }
+		]
+	);
 
 	interface SystemInterface {
 		value: 'S' | 'I' | 'T';
 		label: string;
 	}
 
-	let selected_system: 'S' | 'I' | 'T' = $state('S');
-	const options_system: SystemInterface[] = [
-		{ value: 'S', label: 'ทวิภาค' },
-		{ value: 'T', label: 'ตรีภาค' },
-		{ value: 'I', label: 'นานาชาติ' }
-	];
+	let selected_system: 'S' | 'I' | 'T' = $state(untrack(() => fixedTerm?.studyProgram ?? 'S'));
+	const options_system: SystemInterface[] = $derived([
+		{ value: 'S', label: tStudyProgram('S') },
+		{ value: 'T', label: tStudyProgram('T') },
+		{ value: 'I', label: tStudyProgram('I') }
+	]);
 
-	let selected_year = $state(untrack(() => yearOptions[0]?.value ?? '2568'));
+	let selected_year = $state(
+		untrack(() => (fixedTerm ? String(fixedTerm.academicYear) : (yearOptions[0]?.value ?? '2568')))
+	);
 	let selected_semester: 'FIRST' | 'SECOND' | 'SUMMER' = $state(
-		untrack(() => (semesterOptions[0]?.value as 'FIRST' | 'SECOND' | 'SUMMER') ?? 'FIRST')
+		untrack(
+			() =>
+				fixedTerm?.semester ??
+				(semesterOptionsProp?.[0]?.value as 'FIRST' | 'SECOND' | 'SUMMER') ??
+				'FIRST'
+		)
 	);
 
-	let tableName = $state('ตารางเรียนแสนสนุก');
+	let tableName = $state(untrack(() => t('defaultName')));
 	let currentLetter = $derived(tableName.length);
 	let isPublic = $state(false);
 
@@ -80,15 +140,15 @@
 <div class="bg-surface flex flex-col gap-6 rounded-xl border border-[#d6d7e1] p-12 sm:w-104">
 	<!-- Title -->
 	<h1 class="text-h2 leading-h2 text-center font-medium tracking-[0.15px] text-[#353745]">
-		เพิ่มตารางเรียน
+		{t('heading')}
 	</h1>
 
 	<!-- Schedule Settings -->
 	<div>
-		<p class="font-orbit text-caption leading-caption text-[#898EA7]">ตั้งค่า</p>
+		<p class="font-orbit text-caption leading-caption text-[#898EA7]">{t('settings')}</p>
 
 		<Select type="single" bind:value={selected_system}>
-			<SelectTrigger class="my-1 w-full" aria-label="Select system">
+			<SelectTrigger class="my-1 w-full" aria-label={t('selectSystem')} disabled={!!fixedTerm}>
 				{options_system.find((x) => x.value == selected_system)?.label}
 			</SelectTrigger>
 
@@ -105,7 +165,7 @@
 
 		<div class="flex gap-2">
 			<Select type="single" bind:value={selected_year}>
-				<SelectTrigger class="my-1 flex-1" aria-label="Select year">
+				<SelectTrigger class="my-1 flex-1" aria-label={t('selectYear')} disabled={!!fixedTerm}>
 					{selected_year}
 				</SelectTrigger>
 
@@ -121,7 +181,7 @@
 			</Select>
 
 			<Select type="single" bind:value={selected_semester}>
-				<SelectTrigger class="my-1 flex-1" aria-label="Select semester">
+				<SelectTrigger class="my-1 flex-1" aria-label={t('selectSemester')} disabled={!!fixedTerm}>
 					{semesterOptions.find((x) => x.value === selected_semester)?.label}
 				</SelectTrigger>
 
@@ -140,19 +200,19 @@
 
 	<!-- Schedule Name -->
 	<div class="space-y-1">
-		<p class="font-orbit text-caption leading-caption text-[#898EA7]">ชื่อตารางเรียน</p>
+		<p class="font-orbit text-caption leading-caption text-[#898EA7]">{t('name')}</p>
 
 		<Input bind:value={tableName} state="default" placeholder="" class="my-1" maxLength={30} />
 
 		<p class="font-orbit text-caption leading-caption text-[#898EA7]">
-			จำนวนตัวอักษร {currentLetter}/30
+			{t('charCount', { count: currentLetter, max: 30 })}
 		</p>
 	</div>
 
 	<!-- Public Checkbox -->
 	<div class="flex items-center gap-2.5">
-		<Checkbox bind:checked={isPublic} label="เปิดเป็นสาธารณะ" />
-		<InfoCircle tooltipText="เมื่อเปิดสาธารณะ จะสามารถแชร์ตารางเรียนนี้ได้ด้วยลิงก์" />
+		<Checkbox bind:checked={isPublic} label={t('public')} />
+		<InfoCircle tooltipText={t('publicTooltip')} />
 	</div>
 
 	<!-- Cancel/Confirm Buttons -->
@@ -164,11 +224,11 @@
 			class="w-full"
 			onclick={() => onCancel()}
 		>
-			ยกเลิก
+			{t('cancel')}
 		</Button>
 
 		<Button variant="solid" size="default" color="primary" class="w-full" onclick={handleConfirm}>
-			สร้าง
+			{t('create')}
 		</Button>
 	</div>
 </div>

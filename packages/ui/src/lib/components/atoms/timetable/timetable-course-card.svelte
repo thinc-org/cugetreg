@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { defineMessages, useTranslations } from '$lib/i18n';
+
 	import { getContext } from 'svelte';
 
 	import { cn } from '@cugetreg/utils';
@@ -30,6 +32,13 @@
 		...rest
 	}: TimeTableCourseCardProp = $props();
 
+	const t = useTranslations(
+		defineMessages({
+			th: { section: 'Sec {section}' },
+			en: { section: 'Sec {section}' }
+		})
+	);
+
 	let courseName: string = $derived.by(() => {
 		if (course.name.length > 20) {
 			return course.abbrName ?? course.name;
@@ -50,9 +59,13 @@
 	{...rest}
 >
 	<!-- NOTE: Scaling on some resolution is kinda wonky -->
-	<span class="max-w-full truncate text-left text-[15cqh]">{course.code}</span>
+	{#if course.code}
+		<span class="max-w-full truncate text-left text-[15cqh]">{course.code}</span>
+	{/if}
 	<span class="max-w-full truncate text-left text-[16cqh] font-medium">{courseName}</span>
-	<span class="max-w-full truncate text-left text-[15cqh]"
-		>{course.bldg} {course.room} | Sec {course.section}</span
-	>
+	{#if course.section !== undefined}
+		<span class="max-w-full truncate text-left text-[15cqh]"
+			>{course.bldg} {course.room} | {t('section', { section: course.section })}</span
+		>
+	{/if}
 </div>

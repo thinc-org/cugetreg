@@ -1,6 +1,9 @@
 <script lang="ts">
-	import { ChevronRight, Clock, LoaderCircle, NotebookPen, Star, StarHalf } from '@lucide/svelte';
-	import { onMount, tick } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { defineMessages, genEdMessages, useTranslations } from '$lib/i18n';
+
+	import { ChevronRight, Clock, NotebookPen, Star, StarHalf } from '@lucide/svelte';
+	import { onMount } from 'svelte';
 
 	import type { ReviewStatus } from '@cugetreg/zod-schemas/constants';
 
@@ -20,56 +23,44 @@
 		latestTitle?: string;
 		histogram?: number[];
 		reviews?: ReviewItem[];
-		hasMore?: boolean;
-		loading?: boolean;
-		onLoadMore?: () => void;
 	}
 
 	let {
-		overviewTitle = 'ภาพรวมรีวิว',
-		latestTitle = 'รีวิวล่าสุด',
+		overviewTitle: overviewTitleProp,
+		latestTitle: latestTitleProp,
 		histogram = undefined,
-		reviews = [],
-		hasMore = false,
-		loading = false,
-		onLoadMore
+		reviews = []
 	}: Props = $props();
 
-	let showAll = $state(false);
-	let scrollBox: HTMLDivElement | undefined = $state();
+	const t = useTranslations(
+		defineMessages({
+			th: {
+				overview: 'ภาพรวมรีวิว',
+				latest: 'รีวิวล่าสุด',
+				allReviews: 'ดูรีวิวทั้งหมด',
+				emptyTitle: 'เริ่มเขียนรีวิวแรก',
+				emptyBody:
+					'เริ่มเขียนรีวิวแรกของคุณเพื่อแบ่งปันประสบการณ์ที่น่าจดจำกับวิชานั้น ๆ และดูภาพรวมตารางเรียนทั้งหมดที่คุณสร้างไว้ในหน้าโปรไฟล์นี้',
+				pending: 'กำลังรออนุมัติ',
+				rejected: 'ไม่อนุมัติ'
+			},
+			en: {
+				overview: 'Review overview',
+				latest: 'Latest reviews',
+				allReviews: 'View all reviews',
+				emptyTitle: 'Write your first review',
+				emptyBody:
+					'Write your first review to share your experience with a course, and see an overview of all the timetables you have created on this profile page',
+				pending: 'Pending approval',
+				rejected: 'Not approved'
+			}
+		})
+	);
+
+	const overviewTitle = $derived(overviewTitleProp ?? t('overview'));
+	const latestTitle = $derived(latestTitleProp ?? t('latest'));
+
 	let isMobile = $state(false);
-
-	const LOAD_MORE_THRESHOLD = 120;
-
-	function handleScroll(event: Event) {
-		if (!hasMore || loading) return;
-
-		const target = event.currentTarget as HTMLDivElement;
-		const distanceFromBottom = target.scrollHeight - target.scrollTop - target.clientHeight;
-
-		if (distanceFromBottom <= LOAD_MORE_THRESHOLD) {
-			onLoadMore?.();
-		}
-	}
-
-	async function toggleShowAll() {
-		showAll = !showAll;
-
-		await tick();
-		if (showAll && scrollBox) {
-			scrollBox.scrollTop = 0;
-		}
-	}
-
-	$effect(() => {
-		reviews.length;
-
-		if (!showAll || !hasMore || loading || !scrollBox) return;
-
-		if (scrollBox.scrollHeight <= scrollBox.clientHeight) {
-			onLoadMore?.();
-		}
-	});
 
 	onMount(() => {
 		const isMobileQuery = window.matchMedia('(max-width: 768px)');
@@ -107,13 +98,16 @@
 	const normalizeRating = (value: number) => Math.min(5, Math.max(0, Math.round(value * 2) / 2));
 
 	const tagClass = (tag: string) => {
-		if (tag === 'หมวดวิทย์') {
+		// Tags may arrive in either language.
+		const isGenEd = (key: 'SC' | 'HU' | 'SO') =>
+			tag === genEdMessages.th[key] || tag === genEdMessages.en[key];
+		if (isGenEd('SC')) {
 			return 'border-orange-500 text-orange-700';
 		}
-		if (tag === 'หมวดมนุษย์') {
+		if (isGenEd('HU')) {
 			return 'border-pink-500 text-pink-700';
 		}
-		if (tag === 'หมวดสังคม') {
+		if (isGenEd('SO')) {
 			return 'border-green-500 text-green-700';
 		}
 		return 'border-purple-500 text-purple-700';
@@ -121,7 +115,7 @@
 
 	const maxValue = $derived(Math.max(...histogramData, 1));
 
-	const visibleReviews = $derived(showAll ? reviews : reviews.slice(0, 3));
+	const visibleReviews = $derived(reviews.slice(0, 3));
 </script>
 
 <div
@@ -164,14 +158,10 @@
 				<button
 					type="button"
 					class="text-on-surface"
-					onclick={toggleShowAll}
-					aria-label="Toggle all reviews"
+					onclick={() => goto('/reviews')}
+					aria-label={t('allReviews')}
 				>
-					<ChevronRight
-						size="18"
-						strokeWidth="2.5"
-						class={showAll ? 'rotate-90 transition-transform' : 'transition-transform'}
-					/>
+					<ChevronRight size="18" strokeWidth="2.5" class="transition-transform" />
 				</button>
 			{/if}
 		</div>
@@ -183,19 +173,14 @@
 
 			<div class="flex w-full flex-col items-center gap-1.5 px-4">
 				<h2 class="text-center text-lg font-bold tracking-wide text-gray-800">
-					เริ่มเขียนรีวิวแรก
+					{t('emptyTitle')}
 				</h2>
 				<p class="w-full text-center text-xs leading-relaxed text-gray-500">
-					เริ่มเขียนรีวิวแรกของคุณเพื่อแบ่งปันประสบการณ์ที่น่าจดจำกับวิชานั้น ๆ
-					และดูภาพรวมตารางเรียนทั้งหมดที่คุณสร้างไว้ในหน้าโปรไฟล์นี้
+					{t('emptyBody')}
 				</p>
 			</div>
 		{:else}
-			<div
-				bind:this={scrollBox}
-				onscroll={handleScroll}
-				class={`mt-4 flex flex-col gap-4 ${showAll ? 'max-h-64 overflow-y-auto sm:max-h-72' : ''}`}
-			>
+			<div class="mt-4 flex flex-col gap-4">
 				{#each visibleReviews as review, i (i)}
 					<div class="flex flex-col gap-2">
 						<div class="flex items-center justify-between gap-3">
@@ -218,13 +203,13 @@
 								<span
 									class="text-caption rounded-full border border-amber-600 bg-amber-100 px-3 py-1 font-normal text-amber-600"
 								>
-									กำลังรออนุมัติ
+									{t('pending')}
 								</span>
 							{:else if review.status === 'REJECTED'}
 								<span
 									class="text-caption rounded-full border border-red-600 bg-red-100 px-3 py-1 font-normal text-red-600"
 								>
-									ไม่อนุมัติ
+									{t('rejected')}
 								</span>
 							{/if}
 							<RatingStar rating={normalizeRating(review.rating)} size={16} gap={4} />
@@ -235,14 +220,6 @@
 					</div>
 				{/each}
 			</div>
-
-			{#if showAll}
-				{#if loading && hasMore}
-					<div class="flex items-center justify-center py-3">
-						<LoaderCircle class="animate-spin" size={40} />
-					</div>
-				{/if}
-			{/if}
 		{/if}
 	</div>
 </div>

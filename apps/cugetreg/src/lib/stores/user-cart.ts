@@ -5,11 +5,22 @@ import { isAxiosError } from 'axios';
 import { get, type Writable } from 'svelte/store';
 import toast from 'svelte-french-toast';
 
+import {
+  defineMessages,
+  type LocaleState,
+  translate,
+  useLocale,
+} from '@cugetreg/ui/i18n';
 import { courseColorVariants } from '@cugetreg/utils/constants';
+import type { Day } from '@cugetreg/utils/types';
 import {
   ImportPublicCartResponseSchema,
   type PublicCartDetail,
 } from '@cugetreg/zod-schemas';
+import {
+  type ActivityItem,
+  SingleActivityResponseSchema,
+} from '@cugetreg/zod-schemas/activity-response';
 import type {
   CartData,
   CartSchema,
@@ -39,6 +50,34 @@ export interface UserCartInterface {
 const showError = (message: string) =>
   toast.error(message, { position: 'bottom-right' });
 
+const toastMessages = defineMessages({
+  th: {
+    somethingWentWrong: 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง',
+    courseAdded: 'เพิ่มวิชาแล้ว',
+    courseRemoved: 'นำวิชาออกแล้ว',
+    cartDetailsFailed: 'สร้างตารางเรียนแล้ว แต่โหลดรายละเอียดไม่สำเร็จ',
+    activityAdded: 'เพิ่มกิจกรรมแล้ว',
+    activityRemoved: 'นำกิจกรรมออกแล้ว',
+  },
+  en: {
+    somethingWentWrong: 'Something went wrong',
+    courseAdded: 'Course added successfully',
+    courseRemoved: 'Course removed successfully.',
+    cartDetailsFailed: 'Created cart but failed to load details',
+    activityAdded: 'Activity added',
+    activityRemoved: 'Activity removed',
+  },
+});
+
+/**
+ * Cached locale state, set in useCartActions(), so toasts fired from async
+ * contexts pick the language that is active at the time they fire.
+ */
+let cachedLocale: LocaleState | undefined;
+
+const toastMessage = (key: keyof typeof toastMessages.th) =>
+  translate(toastMessages, cachedLocale?.current ?? 'th', key);
+
 /**
  * Context key for the cart data promise streamed from the root layout load.
  * Components can `{#await}` it to show a spinner while the cart is still being
@@ -65,6 +104,21 @@ export interface UpdateCourseFields {
   nextId?: string;
 }
 
+export interface CreateActivityFields {
+  title: string;
+  description: string;
+  dayOfWeek: Day;
+  periodStart: string;
+  periodEnd: string;
+  color?: string;
+  hidden?: boolean;
+}
+
+export interface UpdateActivityFields extends Partial<CreateActivityFields> {
+  prevId?: string;
+  nextId?: string;
+}
+
 const CART_KEY = Symbol('cart');
 
 export const { initStore: initUserCartStore, getStore: getUserCartStore } =
@@ -77,11 +131,15 @@ function handleError(error: any) {
       return;
     }
 
-    toast.error('Something went wrong', { position: 'bottom-right' });
+    toast.error(toastMessage('somethingWentWrong'), {
+      position: 'bottom-right',
+    });
     return;
   }
 
-  toast.error('Something went wrong', { position: 'bottom-right' });
+  toast.error(toastMessage('somethingWentWrong'), {
+    position: 'bottom-right',
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -287,6 +345,7 @@ export function useCartActions() {
   // Cache the store reference so flushUpdates can read it from async
   // contexts where Svelte's getContext() is unavailable.
   cachedStore = userCart;
+  cachedLocale = useLocale();
 
   const pinCart = async () => {
     await waitForCartSelection();
@@ -407,7 +466,9 @@ export function useCartActions() {
         exams: detail.schedule.exams,
       }));
 
-      toast.success('Course added successfully', { position: 'bottom-right' });
+      toast.success(toastMessage('courseAdded'), {
+        position: 'bottom-right',
+      });
 
       return newItem.id;
     } catch (error) {
@@ -447,7 +508,7 @@ export function useCartActions() {
         exams: detail.schedule.exams,
       }));
 
-      toast.success('Course removed successfully.', {
+      toast.success(toastMessage('courseRemoved'), {
         position: 'bottom-right',
       });
     } catch (error) {
@@ -598,7 +659,7 @@ export function useCartActions() {
       cartData = detail.cart;
       examsData = detail.schedule.exams;
     } catch {
-      toast.error('Created cart but failed to load details', {
+      toast.error(toastMessage('cartDetailsFailed'), {
         position: 'bottom-right',
       });
     }
@@ -798,6 +859,159 @@ export function useCartActions() {
     }
   };
 
+  /**
+   * Re-sync activityItems from the server after a failed optimistic update.
+   */
+  const reloadActivities = async (cartId: string) => {
+    try {
+      const detailRes = await api.get(`/carts/${cartId}`);
+      const detail = CartDetailResponseSchema.parse(detailRes.data).data;
+      userCart.update((state) =>
+        state.currentCartId === cartId
+          ? {
+              ...state,
+              currentCart: {
+                ...state.currentCart,
+                activityItems: detail.cart.activityItems,
+              },
+            }
+          : state,
+      );
+    } catch {
+      // Reload failed — the UI stays stale until the next refresh
+    }
+  };
+
+  /**
+   * Add a custom activity to the current timetable, once per selected day
+   * (the API stores a single day per activity).
+   *
+   * @returns true when every activity was created
+   */
+  const createActivity = async (
+    fields: Omit<CreateActivityFields, 'dayOfWeek'>,
+    daysOfWeek: Day[],
+  ): Promise<boolean> => {
+    await waitForCartSelection();
+    const { currentCartId } = get(userCart) ?? {};
+    if (!currentCartId) {
+      loginPopupState.show = true;
+      return false;
+    }
+
+    try {
+      // Sequential so the server assigns cartOrder in day order.
+      for (const dayOfWeek of daysOfWeek) {
+        const res = await api.post('/activity', {
+          cartId: currentCartId,
+          ...fields,
+          dayOfWeek,
+        });
+        const newActivity = SingleActivityResponseSchema.parse(res.data).data;
+
+        userCart.update((state) =>
+          state.currentCartId === currentCartId
+            ? {
+                ...state,
+                currentCart: {
+                  ...state.currentCart,
+                  activityItems: [
+                    ...state.currentCart.activityItems,
+                    newActivity,
+                  ],
+                },
+              }
+            : state,
+        );
+      }
+
+      toast.success(toastMessage('activityAdded'), {
+        position: 'bottom-right',
+      });
+      return true;
+    } catch (error) {
+      handleError(error);
+      return false;
+    }
+  };
+
+  /**
+   * Update an activity optimistically, then sync it to the API.
+   *
+   * @param activityId - The activity's database id
+   * @param fields - Partial set of fields to update (prevId/nextId reorder)
+   */
+  const updateActivity = async (
+    activityId: string,
+    fields: UpdateActivityFields,
+  ) => {
+    await waitForCartSelection();
+    const { currentCartId } = get(userCart) ?? {};
+    if (!currentCartId) return;
+
+    userCart.update((state) => {
+      const { prevId, nextId, ...rest } = fields;
+      const activityItems: ActivityItem[] = state.currentCart.activityItems.map(
+        (activity) =>
+          activity.id === activityId ? { ...activity, ...rest } : activity,
+      );
+
+      if (prevId !== undefined || nextId !== undefined) {
+        const index = activityItems.findIndex((a) => a.id === activityId);
+        if (index !== -1) {
+          const [moved] = activityItems.splice(index, 1);
+          const newIndex = !prevId
+            ? 0
+            : activityItems.findIndex((a) => a.id === prevId) + 1;
+          activityItems.splice(newIndex, 0, moved);
+        }
+      }
+
+      return {
+        ...state,
+        currentCart: { ...state.currentCart, activityItems },
+      };
+    });
+
+    try {
+      await api.patch(`/activity/${activityId}`, fields);
+    } catch (error) {
+      handleError(error);
+      await reloadActivities(currentCartId);
+    }
+  };
+
+  /**
+   * Remove an activity from the current timetable.
+   *
+   * @param activityId - The activity's database id
+   */
+  const removeActivity = async (activityId: string) => {
+    await waitForCartSelection();
+    const { currentCartId } = get(userCart) ?? {};
+    if (!currentCartId) return;
+
+    try {
+      await api.delete(`/activity/${activityId}`);
+
+      userCart.update((state) => ({
+        ...state,
+        currentCart: {
+          ...state.currentCart,
+          activityItems: state.currentCart.activityItems.filter(
+            (activity) => activity.id !== activityId,
+          ),
+        },
+      }));
+
+      toast.success(toastMessage('activityRemoved'), {
+        position: 'bottom-right',
+      });
+    } catch (error) {
+      handleError(error);
+    }
+  };
+
   return {
     renameCart: (name: string) => runCartMutation(() => renameCart(name)),
     updateCartMeta: (fields: UpdateCartFields) =>
@@ -827,5 +1041,13 @@ export function useCartActions() {
       runCartMutation(() => importCart(cartDetail)),
     changeCartVisibility: (cartId: string, visible: Visible) =>
       runCartMutation(() => changeCartVisibility(cartId, visible)),
+    createActivity: (
+      fields: Omit<CreateActivityFields, 'dayOfWeek'>,
+      daysOfWeek: Day[],
+    ) => runCartMutation(() => createActivity(fields, daysOfWeek)),
+    updateActivity: (activityId: string, fields: UpdateActivityFields) =>
+      runCartMutation(() => updateActivity(activityId, fields)),
+    removeActivity: (activityId: string) =>
+      runCartMutation(() => removeActivity(activityId)),
   };
 }

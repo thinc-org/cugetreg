@@ -79,8 +79,16 @@ export const CourseDetailsSchema = z.object({
   course: CourseSchema,
   courseInfo: CourseInfoSchema,
   stats: StatsSchema,
-  fitMySchedule: z.boolean(),
+  reviewCount: z.number().int().nonnegative(),
 });
+
+export const GetCourseResponseSchema = z.object({
+  data: z.array(CourseDetailsSchema),
+  total: z.number().int().nonnegative(),
+});
+
+export type CourseDetails = z.infer<typeof CourseDetailsSchema>;
+export type GetCourseResponse = z.infer<typeof GetCourseResponseSchema>;
 
 export const CourseReview = z.object({
   id: z.string(),
@@ -106,7 +114,9 @@ export const CourseReview = z.object({
 });
 
 export const CourseNoDetailSchema = CourseSchema.extend({
-  courseInfo: CourseInfoSchema,
+  courseInfo: CourseInfoSchema.extend({
+    gradingType: z.enum(["LETTER", "SU", "TBA"]),
+  }),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -167,3 +177,13 @@ export const AddFavoriteCourseResponseSchema = CourseInfoSchema.omit({
 
 export type CourseReviewFacet = z.infer<typeof CourseReviewFacetSchema>;
 export type CourseReviewResponse = z.infer<typeof CourseReviewResponseSchema>;
+
+// 1.8 course offering history (used by 4YearPlan when adding a course to a future term —
+// shows whether the course has consistently opened in the same semester historically)
+export const CourseOfferingHistoryResponseSchema = z.object({
+  data: z.object({
+    courseNo: z.string(),
+    consistent: z.boolean(),
+    bySemester: z.array(z.object({ semester: semester, count: z.number() })),
+  }),
+});

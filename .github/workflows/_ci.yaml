@@ -1,5 +1,5 @@
 # Reusable CI workflow, install dependencies and run Nx target provied by project.json for each app
-name: Reusable CI
+name: _ci
 
 on:
   workflow_call:

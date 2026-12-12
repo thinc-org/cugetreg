@@ -1,4 +1,4 @@
-import { Prisma } from "@/generated/prisma/client.js";
+import { isUniqueViolation } from "@/db/clients.js";
 import type { Variables } from "@/lib/auth.js";
 import {
   deleteReviewRoute,
@@ -27,10 +27,7 @@ reviews
       if (e instanceof Error && e.message === "SECTION_NOT_FOUND") {
         return c.json({ error: "SECTION_NOT_FOUND" }, 422);
       }
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === "P2002" //Error code for unique constraint violation (have 2 [userId, courseNo])
-      ) {
+      if (isUniqueViolation(e)) {
         return c.json({ error: "DUPLICATE_REVIEW" }, 409);
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
@@ -48,6 +45,9 @@ reviews
       if (e instanceof Error) {
         if (e.message === "REVIEW_NOT_FOUND") {
           return c.json({ error: "REVIEW_NOT_FOUND" }, 404);
+        }
+        if (e.message === "REVIEW_IS_PENDING_OR_REJECTED") {
+          return c.json({ error: "REVIEW_IS_PENDING_OR_REJECTED" }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
@@ -68,6 +68,9 @@ reviews
         }
         if (e.message === "REVIEW_NOT_FOUND") {
           return c.json({ error: "REVIEW_NOT_FOUND" }, 404);
+        }
+        if (e.message === "COURSE_NOT_FOUND") {
+          return c.json({ error: "COURSE_NOT_FOUND" }, 404);
         }
         if (e.message === "SECTION_NOT_FOUND") {
           return c.json({ error: "SECTION_NOT_FOUND" }, 422);

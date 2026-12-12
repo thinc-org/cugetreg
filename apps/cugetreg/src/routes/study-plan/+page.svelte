@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { goto, invalidateAll } from '$app/navigation';
   import { api } from '$lib/api';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import StudyPlanCreditProgress from '$lib/components/study-plan/study-plan-credit-progress.svelte';
@@ -88,6 +88,7 @@
                   ? i.course.courseNameEn
                   : i.course.courseNameTh,
               CourseCredit: Number(i.course.credit || 0),
+              removable: true,
             })),
           };
         }),
@@ -126,6 +127,22 @@
       toast.error('Failed to create study plan', { position: 'bottom-right' });
     } finally {
       submitting = false;
+    }
+  }
+
+  let removing = $state(false);
+
+  async function removeItem(itemId: string) {
+    const planId = data.detail?.plan.id;
+    if (!planId || removing) return;
+    removing = true;
+    try {
+      await api.delete(`/study-plans/${planId}/items/${itemId}`);
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to remove course', { position: 'bottom-right' });
+    } finally {
+      removing = false;
     }
   }
 
@@ -388,6 +405,7 @@
                       TermName={term.TermName}
                       totalCredits={term.totalCredits}
                       courses={term.courses}
+                      onRemoveCourse={removeItem}
                     />
                   {/each}
                 </div>

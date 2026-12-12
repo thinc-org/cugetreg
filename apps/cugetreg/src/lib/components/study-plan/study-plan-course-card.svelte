@@ -24,19 +24,20 @@
     class: className = '',
   }: StudyPlanCourseCardProps = $props();
 
+  // Design tokens: pastel fill + saturated border per course colour.
   const colorClass = $derived(
     {
-      pink: 'border-pink-500 bg-pink-300',
-      purple: 'border-indigo-500 bg-indigo-300',
-      mint: 'border-teal-500 bg-teal-300',
-      yellow: 'border-yellow-500 bg-yellow-300',
+      pink: 'border-[#C7117F] bg-[#FDD8EE]',
+      purple: 'border-[#8170F1] bg-[#DCD7FF]',
+      mint: 'border-[#2BD6AD] bg-[#D9FFF6]',
+      yellow: 'border-[#E39600] bg-[#FFF3D2]',
     }[color],
   );
 </script>
 
 <article
   class={cn(
-    'relative flex min-h-[100px] w-[170px] flex-col justify-center rounded-[16px] border-2 px-5 py-4 text-[#353745]',
+    'relative flex min-h-[100px] w-[170px] flex-col justify-center rounded-[15px] border-2 px-5 py-4 text-[#353745]',
     colorClass,
     className,
   )}

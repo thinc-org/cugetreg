@@ -19,6 +19,7 @@
     ChevronDown,
     Loader2,
     Menu,
+    Plus,
   } from '@lucide/svelte';
   import { getContext } from 'svelte';
   import { cubicOut } from 'svelte/easing';
@@ -56,45 +57,65 @@
     SECOND: 'เทอม 2',
     SUMMER: 'ภาคฤดูร้อน',
   };
-  const SEMESTER_ORDER: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
+  const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
+  const BASE_YEARS = 4;
+  const CARD_COLORS = ['pink', 'purple', 'mint', 'yellow'] as const;
 
-  // Group the plan's items into years → terms, deriving each term's credit total
-  // from its courses. The faculty/gen-ed breakdown is curriculum-derived and not
-  // served by this endpoint yet, so it's left off the term header for now.
+  // Same curriculum category → same card colour, stable across renders.
+  function colorForCategory(categoryId: string) {
+    let h = 0;
+    for (let i = 0; i < categoryId.length; i++) {
+      h = (h * 31 + categoryId.charCodeAt(i)) >>> 0;
+    }
+    return CARD_COLORS[h % CARD_COLORS.length];
+  }
+
+  // Always render the full 4-year grid (plus any extra terms) so empty terms
+  // still show their "เพิ่มรายวิชา" button; the plan's items drop into their slots.
   const years = $derived.by(() => {
     const items = data.detail?.items ?? [];
-    const yearNums = [...new Set(items.map((i) => i.yearOfStudy))].sort(
-      (a, b) => a - b,
-    );
-    return yearNums.map((year) => {
-      const yearItems = items.filter((i) => i.yearOfStudy === year);
-      return {
-        year,
-        terms: SEMESTER_ORDER.filter((s) =>
-          yearItems.some((i) => i.semester === s),
-        ).map((semester) => {
-          const termItems = yearItems.filter((i) => i.semester === semester);
-          return {
-            TermName: SEMESTER_LABEL[semester],
-            totalCredits: termItems.reduce(
-              (sum, i) => sum + Number(i.course.credit || 0),
-              0,
-            ),
-            courses: termItems.map((i) => ({
-              id: i.id,
-              CourseCode: i.courseNo,
-              CourseName:
-                locale.current === 'en'
-                  ? i.course.courseNameEn
-                  : i.course.courseNameTh,
-              CourseCredit: Number(i.course.credit || 0),
-              removable: true,
-            })),
-          };
-        }),
-      };
-    });
+    const extra = data.detail?.plan.extraTerms ?? 0;
+    const yearCount = BASE_YEARS + Math.ceil(extra / TERMS.length);
+    return Array.from({ length: yearCount }, (_, i) => i + 1).map((year) => ({
+      year,
+      terms: TERMS.map((semester) => {
+        const termItems = items.filter(
+          (i) => i.yearOfStudy === year && i.semester === semester,
+        );
+        return {
+          semester,
+          TermName: SEMESTER_LABEL[semester],
+          hasItems: termItems.length > 0,
+          totalCredits: termItems.reduce(
+            (sum, i) => sum + Number(i.course.credit || 0),
+            0,
+          ),
+          courses: termItems.map((i) => ({
+            id: i.id,
+            CourseCode: i.courseNo,
+            CourseName:
+              locale.current === 'en'
+                ? i.course.courseNameEn
+                : i.course.courseNameTh,
+            CourseCredit: Number(i.course.credit || 0),
+            color: colorForCategory(i.categoryId),
+            removable: true,
+          })),
+        };
+      }),
+    }));
   });
+
+  async function addTerm() {
+    const planId = data.detail?.plan.id;
+    if (!planId) return;
+    try {
+      await api.post(`/study-plans/${planId}/terms`);
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to add term', { position: 'bottom-right' });
+    }
+  }
 
   // --- plan selection + creation ---------------------------------------------
   function switchPlan(id: string) {
@@ -400,10 +421,6 @@
               สร้างแผนการเรียน
             </Button>
           </div>
-        {:else if years.length === 0}
-          <div class="py-20 text-center text-gray-500">
-            แผนการเรียนนี้ยังไม่มีรายวิชา
-          </div>
         {:else}
           <div class="flex flex-col gap-10">
             {#each years as studyYear (studyYear.year)}
@@ -417,12 +434,22 @@
                       TermName={term.TermName}
                       totalCredits={term.totalCredits}
                       courses={term.courses}
+                      open={term.hasItems || term.semester !== 'SUMMER'}
                       onRemoveCourse={removeItem}
                     />
                   {/each}
                 </div>
               </section>
             {/each}
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-[12px] border border-[#DFEDFD] bg-[#DFEDFD] px-8 py-5 text-[18px] font-bold text-[#324376]"
+              onclick={addTerm}
+            >
+              เพิ่มเทอม
+              <Plus size={24} strokeWidth={3} />
+            </button>
           </div>
         {/if}
       </div>

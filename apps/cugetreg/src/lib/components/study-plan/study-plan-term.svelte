@@ -52,19 +52,19 @@
 
 <section
   class={cn(
-    'overflow-hidden rounded-[12px] border border-[#4A70C6] bg-white',
+    'overflow-hidden rounded-[12px] border border-[#DFEDFD] bg-white',
     className,
   )}
 >
   <button
     type="button"
-    class="flex w-full items-center justify-between gap-4 bg-blue-100 px-8 py-6 text-left"
+    class="flex w-full items-center justify-between gap-4 bg-[#DFEDFD] px-8 py-6 text-left"
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <h2 class="text-[24px] font-bold text-[#4A70C6]">{TermName}</h2>
+    <h2 class="text-[24px] font-bold text-[#324376]">{TermName}</h2>
     <div
-      class="flex flex-1 items-center justify-end gap-14 text-[18px] font-medium text-[#253A70]"
+      class="flex flex-1 items-center justify-end gap-14 text-[18px] font-medium text-[#324376]"
     >
       {#if RequiredFacultyCreditsTarget !== undefined}
         <p>

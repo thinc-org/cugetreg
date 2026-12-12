@@ -1803,7 +1803,7 @@
                 color="secondary"
                 class="bg-primary-container text-primary hover:ring-primary-container w-full gap-2 md:w-auto"
                 onclick={handleSubmitReview}
-                disabled={reviewSubmitting}
+                disabled={reviewSubmitting || !isLoggedIn}
               >
                 {reviewSubmitting ? t('submitting') : t('submitReview')}
                 <Send size={14} />

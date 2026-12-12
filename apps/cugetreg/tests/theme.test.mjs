@@ -8,7 +8,7 @@ test('theme initializes before app content, including when storage is blocked', 
     new URL('../src/app.html', import.meta.url),
     'utf8',
   );
-  const script = html.match(/<script>([\s\S]*?)<\/script>/);
+  const script = html.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(script);
   assert.ok(html.indexOf('</script>') < html.indexOf('%sveltekit.head%'));
 

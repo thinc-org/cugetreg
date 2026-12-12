@@ -1,8 +1,8 @@
 # Prod release: publish a GitHub Release targeting the `v2-prod` branch,
 # tagged <component>@<version> (e.g. web@1.13.1, api@1.15.1, reg-scraper@1.0.0)
 # — each component releases and deploys completely independently, only the
-# tagged one is built and bumped. CI builds it and opens a PR against the
-# gitops prod overlay (so a human approves the prod rollout).
+# tagged one is built and bumped. CI builds it and commits the bump straight
+# to the gitops prod overlay — cutting the Release is the approval gate.
 #
 # reg-scraper caveat: don't cut a reg-scraper release until the gitops
 # reg-scraper/ secrets have actually been re-sealed against the target
@@ -14,7 +14,7 @@
 # branch. A Release published against any other branch is skipped, not
 # deployed; a Release on v2-prod whose tag isn't <component>@<version>
 # fails loudly instead.
-name: Build & deploy prod
+name: deploy-prod
 
 on:
   release:
@@ -33,7 +33,7 @@ jobs:
   # Parses the release tag ("web@X.Y.Z" / "api@X.Y.Z") into the component to
   # build and the plain version string, and enforces that cugetregv2 stays
   # on major version 2 (rejects a stray v1.x.x tag) — all before anything
-  # reaches build-deploy.
+  # reaches _deploy.
   parse-release-tag:
     runs-on: ubuntu-latest
     outputs:
@@ -71,11 +71,10 @@ jobs:
 
   deploy:
     needs: parse-release-tag
-    uses: ./.github/workflows/build-deploy.yaml
+    uses: ./.github/workflows/_deploy.yaml
     with:
       env: prod
       tag: ${{ needs.parse-release-tag.outputs.version }}       # e.g. 2.0.4 (no component prefix — used as the literal docker tag)
       component: ${{ needs.parse-release-tag.outputs.component }} # e.g. web (empty builds both)
-      update-mode: pr
     secrets:
       GH_TOKEN: ${{ secrets.GH_TOKEN }}

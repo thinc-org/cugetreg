@@ -9,6 +9,11 @@
 
   import { Modal } from '@cugetreg/ui/atoms/modal';
   import {
+    defineMessages,
+    useLocale,
+    useTranslations,
+  } from '@cugetreg/ui/i18n';
+  import {
     Select,
     SelectContent,
     SelectGroup,
@@ -48,6 +53,33 @@
     onClose,
   }: ScheduleMismatchPopupProps = $props();
 
+  const locale = useLocale();
+  const t = useTranslations(
+    defineMessages({
+      th: {
+        createNew: 'สร้างตารางเรียนใหม่...',
+        closeModal: 'ปิดหน้าต่าง',
+        title: 'ตารางเรียนไม่ตรงกับภาค/ปีที่คุณเลือก',
+        description: 'กรุณาเลือกตารางที่สอดคล้องกับภาค/ปีที่คุณเลือกใหม่',
+        selectTable: 'เลือกตารางเรียน',
+        addTable: 'เพิ่มตาราง',
+        cancel: 'ยกเลิก',
+        confirm: 'ตกลง',
+      },
+      en: {
+        createNew: 'Create new schedule...',
+        closeModal: 'Close modal',
+        title: "This schedule doesn't match the selected semester/year",
+        description:
+          'Please choose a schedule that matches the semester/year you selected',
+        selectTable: 'Select schedule',
+        addTable: 'Add schedule',
+        cancel: 'Cancel',
+        confirm: 'OK',
+      },
+    }),
+  );
+
   let matchingSchedules = $derived(
     schedules.filter(
       (c) =>
@@ -62,9 +94,9 @@
   );
 
   let selectedLabel = $derived.by(() => {
-    if (selectedId === '') return 'สร้างตารางเรียนใหม่...';
+    if (selectedId === '') return t('createNew');
     const found = matchingSchedules.find((s) => s.id === selectedId);
-    return found ? found.name : 'สร้างตารางเรียนใหม่...';
+    return found ? found.name : t('createNew');
   });
 
   let showCreateScheduleModal = $state(false);
@@ -95,7 +127,7 @@
   const { createCart } = useCartActions();
 
   const yearOptions = getYearOptions();
-  const semesterOptions = getSemesterShortOptions();
+  const semesterOptions = $derived(getSemesterShortOptions(locale.current));
 </script>
 
 <div class="fixed inset-0 z-50 flex items-center justify-center">
@@ -106,24 +138,24 @@
         class="absolute inset-0 h-full w-full cursor-default bg-transparent"
         onclick={onClose}
         disabled={isConfirming}
-        aria-label="Close modal"
+        aria-label={t('closeModal')}
       ></button>
 
       <div
         class="bg-surface-bright relative w-full max-w-[420px] rounded-3xl p-8"
       >
         <h2 class="text-primary mb-4 text-center text-xl font-semibold">
-          ตารางเรียนไม่ตรงกับภาค/ปีที่คุณเลือก
+          {t('title')}
         </h2>
         <p class="text-on-surface mb-2 text-center text-sm">
-          กรุณาเลือกตารางที่สอดคล้องกับภาค/ปีที่คุณเลือกใหม่
+          {t('description')}
         </p>
 
         <div class="relative mb-8">
           <Select type="single" bind:value={() => selectedId, setSelectedId}>
             <SelectTrigger
               class="border-surface-container text-primary bg-surface-bright w-full rounded-xl border px-4 py-3 text-left text-[15px]"
-              aria-label="Select table"
+              aria-label={t('selectTable')}
             >
               {selectedLabel}
             </SelectTrigger>
@@ -146,14 +178,14 @@
                 >
                   <SelectItem
                     value="NEW"
-                    label="เพิ่มตาราง"
-                    aria-label="เพิ่มตาราง"
+                    label={t('addTable')}
+                    aria-label={t('addTable')}
                   >
                     <div
                       class="text-on-surface flex items-center gap-2 font-bold"
                     >
                       <Plus size={16} />
-                      เพิ่มตาราง
+                      {t('addTable')}
                     </div>
                   </SelectItem>
                 </div>
@@ -170,7 +202,7 @@
             disabled={isConfirming}
             class="bg-surface-container-low text-on-surface hover:bg-surface-container flex-1 rounded-xl py-2 text-[15px] font-bold transition-colors"
           >
-            ยกเลิก
+            {t('cancel')}
           </button>
           <!-- TODO: Remove hard-coded color -->
           <button
@@ -179,7 +211,7 @@
             disabled={isConfirming}
             class="bg-primary text-on-primary hover:bg-primary-hover flex-1 rounded-xl py-2 text-[15px] font-bold transition-colors"
           >
-            ตกลง
+            {t('confirm')}
           </button>
         </div>
       </div>

@@ -1,5 +1,20 @@
 <!-- Shown on initial app load, mobile only (md:hidden) -->
-<script lang="ts"></script>
+<script lang="ts">
+  import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
+
+  const t = useTranslations(
+    defineMessages({
+      th: {
+        loadingLabel: 'กำลังโหลด',
+        loading: 'กำลังโหลด...',
+      },
+      en: {
+        loadingLabel: 'Loading',
+        loading: 'Loading...',
+      },
+    }),
+  );
+</script>
 
 <!-- TODO: Remove hard-coded color -->
 <div
@@ -12,7 +27,7 @@
       viewBox="0 0 24 24"
       class="spinner size-16 md:size-20"
       role="status"
-      aria-label="กำลังโหลด"
+      aria-label={t('loadingLabel')}
     >
       {#each Array.from({ length: 12 }) as _, i (i)}
         <!-- TODO: Remove hard-coded color -->
@@ -29,7 +44,9 @@
       {/each}
     </svg>
 
-    <p class="text-on-surface text-xl font-medium md:text-2xl">กำลังโหลด...</p>
+    <p class="text-on-surface text-xl font-medium md:text-2xl">
+      {t('loading')}
+    </p>
   </div>
 </div>
 

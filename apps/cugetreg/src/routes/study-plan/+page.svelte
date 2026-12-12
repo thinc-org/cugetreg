@@ -144,22 +144,52 @@
   let creating = $state(false);
   let newName = $state('');
   let newProgram = $state<StudyProgram | null>(null);
-  let planKind = $state<'custom' | 'curriculum'>('custom');
-  let newCurriculumId = $state('');
+  let planKind = $state<'custom' | 'curriculum'>('curriculum');
+  let newFaculty = $state('');
+  let newDepartment = $state('');
+  let newCreditTotal = $state(120);
+  let newCreditElective = $state(0);
+  let newCreditGenEd = $state(0);
+  let newCreditFree = $state(0);
   let submitting = $state(false);
 
-  // A curriculum-based plan must actually pick a curriculum; custom needs none.
+  const facultyOptions = $derived([
+    ...new Set(data.curricula.map((c) => c.faculty)),
+  ]);
+  const departmentOptions = $derived(
+    [
+      ...new Set(
+        data.curricula
+          .filter((c) => c.faculty === newFaculty)
+          .map((c) => c.department)
+          .filter((d): d is string => !!d),
+      ),
+    ].sort(),
+  );
+  // Only faculty+department is exposed in the form; when more than one
+  // curriculum shares that pair, the first match is used.
+  const matchedCurriculum = $derived(
+    data.curricula.find(
+      (c) => c.faculty === newFaculty && c.department === newDepartment,
+    ) ?? null,
+  );
+
   const createReady = $derived(
     !!newName.trim() &&
       !!newProgram &&
-      (planKind === 'custom' || !!newCurriculumId),
+      (planKind === 'custom' ? true : !!matchedCurriculum),
   );
 
   function openCreate() {
     newName = '';
     newProgram = null;
-    planKind = 'custom';
-    newCurriculumId = '';
+    planKind = 'curriculum';
+    newFaculty = '';
+    newDepartment = '';
+    newCreditTotal = 120;
+    newCreditElective = 0;
+    newCreditGenEd = 0;
+    newCreditFree = 0;
     creating = true;
   }
 
@@ -170,7 +200,16 @@
       const res = await api.post('/study-plans', {
         name: newName.trim(),
         studyProgram: newProgram,
-        ...(planKind === 'curriculum' ? { curriculumId: newCurriculumId } : {}),
+        ...(planKind === 'curriculum'
+          ? { curriculumId: matchedCurriculum?.id }
+          : {
+              customCategories: [
+                { name: 'วิชาเลือกคณะ', targetCredit: newCreditElective },
+                { name: 'Gen Ed', targetCredit: newCreditGenEd },
+                { name: 'วิชาเสรี', targetCredit: newCreditFree },
+                { name: 'หน่วยกิตรวม', targetCredit: newCreditTotal },
+              ],
+            }),
       });
       creating = false;
       await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
@@ -427,7 +466,171 @@
           </div>
         </div>
 
-        {#if !data.detail}
+        {#if creating}
+          <div
+            class="mx-auto flex w-full max-w-md flex-col items-center gap-6 py-10"
+          >
+            <BookMarked size={48} class="text-[#4A70C6]" />
+            <div class="text-center">
+              <h2 class="text-xl font-bold text-black">
+                วางแผนการเรียนในแบบของคุณ
+              </h2>
+              <p class="mt-1 text-sm text-gray-500">
+                จัดตารางวิชาที่อยากเรียนล่วงหน้าได้ตลอดหลักสูตร
+                ติดตามความคืบหน้าของหน่วยกิต พร้อมคำนวณเกรดเพื่อวางแผนไปสู่
+                เป้าหมายการเรียนของคุณ
+              </p>
+            </div>
+
+            <label class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">ชื่อแผนการเรียน</span>
+              <Input bind:value={newName} placeholder="เช่น แผนการเรียน 1" />
+            </label>
+
+            <div class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">รูปแบบ</span>
+              <div class="flex gap-3">
+                <Button
+                  variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
+                  color="neutral"
+                  class={planKind === 'curriculum'
+                    ? 'flex-1 bg-[#4A70C6] text-white'
+                    : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                  onclick={() => (planKind = 'curriculum')}
+                >
+                  ตามหลักสูตร
+                </Button>
+                <Button
+                  variant={planKind === 'custom' ? 'solid' : 'outlined'}
+                  color="neutral"
+                  class={planKind === 'custom'
+                    ? 'flex-1 bg-[#4A70C6] text-white'
+                    : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                  onclick={() => (planKind = 'custom')}
+                >
+                  กำหนดเอง
+                </Button>
+              </div>
+            </div>
+
+            <div class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">ระบบการศึกษา</span>
+              <div class="flex gap-3">
+                {#each STUDY_PROGRAMS as program (program)}
+                  <Button
+                    variant={newProgram === program ? 'solid' : 'outlined'}
+                    color="neutral"
+                    class={newProgram === program
+                      ? 'flex-1 bg-[#4A70C6] text-white'
+                      : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                    onclick={() => (newProgram = program)}
+                  >
+                    {studyProgramMapper(program, locale.current)}
+                  </Button>
+                {/each}
+              </div>
+            </div>
+
+            {#if planKind === 'curriculum'}
+              <label class="flex w-full flex-col gap-2">
+                <span class="text-sm text-[#353745]">คณะ</span>
+                <select
+                  bind:value={newFaculty}
+                  onchange={() => (newDepartment = '')}
+                  class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                >
+                  <option value="" disabled>เลือกคณะ</option>
+                  {#each facultyOptions as code (code)}
+                    <option value={code}>
+                      {FACULTIES[code as FacultyId]?.th ?? code}
+                    </option>
+                  {/each}
+                </select>
+              </label>
+
+              {#if newFaculty}
+                <label class="flex w-full flex-col gap-2">
+                  <span class="text-sm text-[#353745]">ภาควิชา</span>
+                  <select
+                    bind:value={newDepartment}
+                    class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  >
+                    <option value="" disabled>เลือกภาควิชา</option>
+                    {#each departmentOptions as dept (dept)}
+                      <option value={dept}>{dept}</option>
+                    {/each}
+                  </select>
+                </label>
+              {/if}
+
+              {#if newFaculty && departmentOptions.length === 0}
+                <p class="text-xs text-gray-400">
+                  ยังไม่มีหลักสูตรให้เลือกในคณะนี้
+                </p>
+              {/if}
+            {:else}
+              <div class="flex w-full flex-col gap-3">
+                <span class="text-sm text-[#353745]">หน่วยกิต</span>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">หน่วยกิตรวม</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditTotal}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">วิชาเลือกคณะ</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditElective}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">Gen ed</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditGenEd}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">วิชาเสรี</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditFree}
+                  />
+                </label>
+              </div>
+            {/if}
+
+            <div class="flex w-full gap-3">
+              {#if data.detail}
+                <Button
+                  variant="outlined"
+                  color="neutral"
+                  class="flex-1"
+                  onclick={() => (creating = false)}
+                >
+                  ยกเลิก
+                </Button>
+              {/if}
+              <Button
+                class="flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+                disabled={!createReady || submitting}
+                onclick={createPlan}
+              >
+                สร้างแผนการเรียน
+              </Button>
+            </div>
+          </div>
+        {:else if !data.detail}
           <div
             class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
           >
@@ -475,108 +678,6 @@
     </AppSidebar>
   </div>
 </div>
-
-{#if creating}
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-    role="presentation"
-    onclick={(e) => e.target === e.currentTarget && (creating = false)}
-    onkeydown={(e) => e.key === 'Escape' && (creating = false)}
-  >
-    <div
-      class="flex w-full max-w-md flex-col gap-5 rounded-2xl bg-white p-6"
-      role="dialog"
-      aria-modal="true"
-      tabindex="-1"
-    >
-      <h2 class="text-xl font-bold text-black">สร้างแผนการเรียน</h2>
-
-      <label class="flex flex-col gap-2">
-        <span class="text-sm text-[#353745]">ชื่อแผน</span>
-        <Input bind:value={newName} placeholder="เช่น แผนการเรียน 1" />
-      </label>
-
-      <div class="flex flex-col gap-2">
-        <span class="text-sm text-[#353745]">ระบบการศึกษา</span>
-        <div class="flex gap-3">
-          {#each STUDY_PROGRAMS as program (program)}
-            <Button
-              variant={newProgram === program ? 'solid' : 'outlined'}
-              color="neutral"
-              class={newProgram === program
-                ? 'flex-1 bg-[#4A70C6] text-white'
-                : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
-              onclick={() => (newProgram = program)}
-            >
-              {studyProgramMapper(program, locale.current)}
-            </Button>
-          {/each}
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <span class="text-sm text-[#353745]">สร้างจาก</span>
-        <div class="flex gap-3">
-          <Button
-            variant={planKind === 'custom' ? 'solid' : 'outlined'}
-            color="neutral"
-            class={planKind === 'custom'
-              ? 'flex-1 bg-[#4A70C6] text-white'
-              : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
-            onclick={() => (planKind = 'custom')}
-          >
-            จัดเอง
-          </Button>
-          <Button
-            variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
-            color="neutral"
-            class={planKind === 'curriculum'
-              ? 'flex-1 bg-[#4A70C6] text-white'
-              : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
-            onclick={() => (planKind = 'curriculum')}
-          >
-            ตามหลักสูตร
-          </Button>
-        </div>
-
-        {#if planKind === 'curriculum'}
-          {#if data.curricula.length > 0}
-            <select
-              bind:value={newCurriculumId}
-              class="mt-1 w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-            >
-              <option value="" disabled>เลือกหลักสูตร</option>
-              {#each data.curricula as c (c.id)}
-                <option value={c.id}>{c.name}</option>
-              {/each}
-            </select>
-          {:else}
-            <span class="mt-1 text-xs text-gray-400">
-              ยังไม่มีหลักสูตรให้เลือก
-            </span>
-          {/if}
-        {/if}
-      </div>
-
-      <div class="flex justify-end gap-3">
-        <Button
-          variant="outlined"
-          color="neutral"
-          onclick={() => (creating = false)}
-        >
-          ยกเลิก
-        </Button>
-        <Button
-          class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
-          disabled={!createReady || submitting}
-          onclick={createPlan}
-        >
-          สร้าง
-        </Button>
-      </div>
-    </div>
-  </div>
-{/if}
 
 {#snippet CreditContent(collapsible = true)}
   <div>

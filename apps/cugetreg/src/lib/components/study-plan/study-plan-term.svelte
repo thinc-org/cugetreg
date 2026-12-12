@@ -58,22 +58,22 @@
 >
   <button
     type="button"
-    class="flex w-full items-center justify-between gap-4 bg-[#DFEDFD] px-8 py-6 text-left"
+    class="flex w-full items-center justify-between gap-4 bg-[#DFEDFD] px-6 py-4 text-left"
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <h2 class="text-[24px] font-bold text-[#324376]">{TermName}</h2>
+    <h2 class="text-[20px] font-bold text-[#324376]">{TermName}</h2>
     <div
-      class="flex flex-1 items-center justify-end gap-14 text-[18px] font-medium text-[#324376]"
+      class="flex flex-1 items-center justify-end gap-8 text-[15px] font-medium text-[#324376]"
     >
       {#each categoryBadges as badge (badge.label)}
         <p>{badge.label} {badge.current}/{badge.target}</p>
       {/each}
-      <p class="rounded-full bg-white px-6 py-2">
+      <p class="rounded-full bg-white px-4 py-1.5">
         หน่วยกิตรวม {totalCredits}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
       </p>
       <ChevronUp
-        size={24}
+        size={20}
         strokeWidth={3}
         class={cn('transition-transform', !open && 'rotate-180')}
       />
@@ -81,7 +81,7 @@
   </button>
 
   {#if open}
-    <div class="flex flex-wrap gap-5 px-8 py-8">
+    <div class="flex flex-wrap gap-4 px-6 py-6">
       {#each courses as course (course.id)}
         <StudyPlanCourseCard
           CourseCode={course.CourseCode}

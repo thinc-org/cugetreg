@@ -716,12 +716,12 @@
             <div class="flex items-baseline gap-2 md:gap-3">
               <!-- TODO: Remove hard-coded color -->
               <h1
-                class="md:text-on-surface text-xl font-bold text-[#4A70C6] md:text-4xl"
+                class="md:text-home-heading text-xl font-bold text-[#4A70C6] md:text-4xl"
               >
                 {t('courses')}
               </h1>
               <span
-                class="text-on-surface-var text-[10px] font-medium whitespace-nowrap md:text-sm"
+                class="text-home-label text-[10px] font-medium whitespace-nowrap md:text-sm"
                 >{t('resultCount', { count: totalResults })}</span
               >
             </div>
@@ -788,7 +788,7 @@
           <div class="mb-10 flex flex-col gap-1">
             <div class="flex flex-row items-end gap-3 md:gap-6">
               <div class="flex flex-1 flex-col gap-1">
-                <span class="text-on-surface-var ml-1 hidden text-xs md:flex"
+                <span class="text-home-label ml-1 hidden text-xs md:flex"
                   >{t('search')}</span
                 >
                 <Input
@@ -797,7 +797,7 @@
                     if (e.key === 'Enter') e.preventDefault();
                   }}
                   placeholder={isMobile ? t('search') : t('searchPlaceholder')}
-                  class="bg-surface-container-lowest h-10 w-full rounded-xl border-none px-4 text-sm font-medium placeholder:text-neutral-300 focus:ring-2 focus:ring-blue-500 md:h-12 md:px-6 md:text-lg"
+                  class="bg-home-field h-10 w-full rounded-xl border-none px-4 text-sm font-medium placeholder:text-neutral-300 focus:ring-2 focus:ring-blue-500 md:h-12 md:px-6 md:text-lg"
                 />
               </div>
               <!-- Mobile sort: "เรียงตาม" + dropdown (Select) -->
@@ -842,14 +842,14 @@
               <!-- Desktop sort: original "จัดลำดับตาม" layout -->
               <div class="hidden w-full flex-col gap-1 md:flex md:w-64">
                 <span
-                  class="text-on-surface-var ml-1 text-[10px] font-bold uppercase"
+                  class="text-home-label ml-1 text-[10px] font-bold uppercase"
                   >{t('orderBy')}</span
                 >
                 <div class="relative flex items-center gap-3">
                   <Select.Root bind:value={currentSort} type="single">
                     <!-- TODO: Remove hard-coded color -->
                     <Select.Trigger
-                      class="bg-surface-container-lowest text-on-surface hover:bg-surface-container-low flex h-12 flex-1 items-center justify-between rounded-xl px-5 text-sm font-bold transition-all"
+                      class="bg-home-field text-home-sort-foreground hover:bg-surface-container-low flex h-12 flex-1 items-center justify-between rounded-xl px-5 text-sm font-bold transition-all"
                     >
                       {sortByMapper(currentSort, locale.current)}
                     </Select.Trigger>

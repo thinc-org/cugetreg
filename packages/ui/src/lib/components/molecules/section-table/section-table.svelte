@@ -81,7 +81,7 @@
 		{#each tableData as row, i (i)}
 			<div
 				class={`rounded-xl border p-4 transition-colors ${
-					selectedSection === row.section ? 'border-primary' : 'border-surface-container-low'
+					selectedSection === row.section ? 'border-section-heading' : 'border-section-border'
 				} bg-surface-bright`}
 			>
 				<div class="mb-4 flex items-center justify-between">
@@ -102,7 +102,7 @@
 				<div class="w-full">
 					<div class="w-full">
 						<div
-							class="text-on-surface-var mb-2 grid w-full grid-cols-[32fr_98fr_60fr_38fr] gap-2 text-[12px] font-semibold"
+							class="text-section-muted mb-2 grid w-full grid-cols-[32fr_98fr_60fr_38fr] gap-2 text-[12px] font-semibold"
 						>
 							<div class="pr-0">{t('instructor')}</div>
 							<div class="pr-0">{t('schedule')}</div>
@@ -113,7 +113,7 @@
 						<div class="flex flex-col">
 							{#each row.classes as cls, j (j)}
 								<div
-									class={`font-sarabun text-body2 grid w-full grid-cols-[32fr_98fr_60fr_38fr] gap-2 py-2 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+									class={`font-sarabun text-body2 grid w-full grid-cols-[32fr_98fr_60fr_38fr] gap-2 py-2 ${isClosed(row) ? 'text-section-muted' : 'text-on-surface'}`}
 								>
 									<div class="pr-0">{cls.teacher}</div>
 									<div class="pr-0">{cls.schedule}</div>
@@ -131,17 +131,23 @@
 	<Table class={`w-full border-separate border-spacing-0 text-left ${className ?? ''}`}>
 		<TableHeader class="bg-surface-container-lowest">
 			<TableRow class="text-xs font-semibold tracking-[0.15px] sm:text-base">
-				<TableHead class="border-surface-container-low text-primary">{t('sectionHeader')}</TableHead
+				<TableHead class="border-section-header-border text-section-heading"
+					>{t('sectionHeader')}</TableHead
 				>
-				<TableHead class="border-surface-container-low text-primary">{t('seats')}</TableHead>
-				<TableHead class="border-surface-container-low text-primary">{t('instructor')}</TableHead>
-				<TableHead class="border-surface-container-low text-primary">{t('schedule')}</TableHead>
-				<TableHead class="border-surface-container-low text-primary">{t('room')}</TableHead>
-				<TableHead class="border-surface-container-low text-primary border-r-0"
+				<TableHead class="border-section-header-border text-section-heading">{t('seats')}</TableHead
+				>
+				<TableHead class="border-section-header-border text-section-heading"
+					>{t('instructor')}</TableHead
+				>
+				<TableHead class="border-section-header-border text-section-heading"
+					>{t('schedule')}</TableHead
+				>
+				<TableHead class="border-section-header-border text-section-heading">{t('room')}</TableHead>
+				<TableHead class="border-section-header-border text-section-heading border-r-0"
 					>{t('type')}</TableHead
 				>
 				<TableHead
-					class="border-surface-container-low text-primary border-r-0 border-l-0 text-right"
+					class="border-section-header-border text-section-heading border-r-0 border-l-0 text-right"
 				></TableHead>
 			</TableRow>
 		</TableHeader>
@@ -149,13 +155,11 @@
 		<TableBody>
 			{#each tableData as row, i (i)}
 				{#each row.classes as cls, j (j)}
-					<TableRow
-						class="[&>td]:border-surface-container-low [&>td]:border-b last:[&>td]:border-b-0"
-					>
+					<TableRow class="[&>td]:border-section-border [&>td]:border-b last:[&>td]:border-b-0">
 						{#if j === 0}
 							<TableCell
 								rowspan={row.classes.length}
-								class={`text-body2 py-5 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+								class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 							>
 								{row.section}
 							</TableCell>
@@ -168,25 +172,25 @@
 						{/if}
 
 						<TableCell
-							class={`text-body2 py-5 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+							class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 						>
 							{cls.teacher}
 						</TableCell>
 
 						<TableCell
-							class={`text-body2 py-5 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+							class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 						>
 							{cls.schedule}
 						</TableCell>
 
 						<TableCell
-							class={`text-body2 py-5 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+							class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 						>
 							{@render classLocation(cls.room, `table-${i}-${j}`)}
 						</TableCell>
 
 						<TableCell
-							class={`text-body2 py-5 ${isClosed(row) ? 'text-on-surface-var' : 'text-on-surface'}`}
+							class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 						>
 							{cls.type}
 						</TableCell>

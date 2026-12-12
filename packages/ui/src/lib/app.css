@@ -122,6 +122,7 @@
 
 .dark {
 	color-scheme: dark;
+	--color-surface: var(--neutral-50);
 
 	--neutral-50: hsl(232.5 13.11% 23.92%);
 	--neutral-100: hsl(231 14.29% 27.45%);
@@ -224,6 +225,18 @@
 	--color-surface-container-highest: var(--neutral-500);
 	--color-on-surface-disabled: var(--neutral-300);
 	--color-on-surface-placeholder: var(--neutral-500);
+
+	--color-sidebar-rail: var(--color-surface-container-lowest);
+	--color-home-field: var(--color-surface-container-lowest);
+	--color-home-label: var(--color-on-surface-var);
+	--color-home-heading: var(--color-on-surface);
+	--color-home-sort-foreground: var(--color-on-surface);
+	--color-course-chip: var(--color-primary);
+	--color-section-foreground: var(--color-on-surface);
+	--color-section-muted: var(--color-on-surface-var);
+	--color-section-border: var(--color-surface-container-low);
+	--color-section-header-border: var(--color-surface-container-low);
+	--color-section-heading: var(--color-primary);
 }
 
 @theme {
@@ -339,7 +352,7 @@
 	--color-on-success-hover: var(--neutral-white);
 	--color-on-success-container: var(--green-700);
 	--color-surface-dim: var(--neutral-300);
-	--color-surface: var(--neutral-50);
+	--color-surface: var(--neutral-white);
 	--color-surface-bright: var(--neutral-white);
 	--color-surface-container: var(--neutral-200);
 	--color-surface-container-low: var(--neutral-100);
@@ -350,6 +363,18 @@
 	--color-on-surface-var: var(--neutral-700);
 	--color-on-surface-disabled: var(--neutral-200);
 	--color-on-surface-placeholder: var(--neutral-200);
+
+	--color-sidebar-rail: var(--neutral-white);
+	--color-home-field: #f1f3f7;
+	--color-home-label: var(--color-gray-400);
+	--color-home-heading: #000000;
+	--color-home-sort-foreground: var(--color-gray-700);
+	--color-course-chip: #4a4b57;
+	--color-section-foreground: #000000;
+	--color-section-muted: #6f7593;
+	--color-section-border: #e6e8f0;
+	--color-section-header-border: #eceef4;
+	--color-section-heading: #4a70c6;
 
 	--color-monday: var(--yellow-300);
 	--color-on-monday: var(--yellow-700);

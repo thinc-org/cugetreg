@@ -45,7 +45,7 @@
     >
       <Sidebar.Content class="flex-row overflow-visible!">
         <Sidebar.Group
-          class="bg-surface-container-lowest border-r-surface-container-low w-(--sidebar-width-icon) shrink-0 items-center border-r p-0 pt-[1rem] pb-6 group-data-[variant=floating]:rounded-l-lg md:pt-[1.5rem]"
+          class="bg-sidebar-rail border-r-surface-container-low w-(--sidebar-width-icon) shrink-0 items-center border-r p-0 pt-[1rem] pb-6 group-data-[variant=floating]:rounded-l-lg md:pt-[1.5rem]"
         >
           <Sidebar.GroupContent>
             <Sidebar.Menu class="gap-6">

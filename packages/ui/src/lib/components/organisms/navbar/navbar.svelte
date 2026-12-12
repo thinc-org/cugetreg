@@ -69,6 +69,7 @@
 			th: {
 				searchCourses: 'ค้นหาวิชา',
 				schedule: 'จัดตารางเรียน',
+				studyPlan: 'จัดการแผนการเรียน',
 				aboutUs: 'เกี่ยวกับเรา',
 				announcements: 'ประกาศ',
 				login: 'เข้าสู่ระบบ'
@@ -76,6 +77,7 @@
 			en: {
 				searchCourses: 'Search courses',
 				schedule: 'Schedule',
+				studyPlan: 'Study plan',
 				aboutUs: 'About us',
 				announcements: 'Announcements',
 				login: 'Log in'
@@ -91,6 +93,10 @@
 		{
 			name: t('schedule'),
 			route: '/schedule'
+		},
+		{
+			name: t('studyPlan'),
+			route: '/study-plan'
 		},
 		{
 			name: t('aboutUs'),

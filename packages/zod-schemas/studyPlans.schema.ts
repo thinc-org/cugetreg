@@ -10,6 +10,17 @@ export const CreateStudyPlanBodySchema = z
     studyProgram: studyProgram,
     // Omit to create a custom plan with no curriculum. Immutable after creation.
     curriculumId: z.string().optional(),
+    // Custom (no-curriculum) plans have no categories to attach credit targets or
+    // items to otherwise. Ignored when curriculumId is set (the curriculum's own
+    // categories/targets are copied in instead).
+    customCategories: z
+      .array(
+        z.object({
+          name: z.string().nonempty(),
+          targetCredit: z.number().int().min(0),
+        }),
+      )
+      .optional(),
   })
   .strict();
 

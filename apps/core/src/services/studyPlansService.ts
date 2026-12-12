@@ -163,6 +163,23 @@ export const studyPlansService = {
             }
           }
         }
+      } else if (data.customCategories) {
+        // Custom plans start with no categories at all, so without this a custom
+        // plan could never have a credit target or an item (both require a
+        // categoryId). Targets are plan-wide (no yearOfStudy/semester), matching
+        // how the create-plan form collects them.
+        for (const category of data.customCategories) {
+          const planCategory = await tx.planCategory.create({
+            data: { planId: plan.id, name: category.name },
+          });
+          await tx.customCreditTarget.create({
+            data: {
+              planId: plan.id,
+              categoryId: planCategory.id,
+              targetCredit: category.targetCredit,
+            },
+          });
+        }
       }
 
       return plan;

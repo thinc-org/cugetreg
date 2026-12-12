@@ -1,0 +1,943 @@
+<script lang="ts">
+  import { goto, invalidateAll } from '$app/navigation';
+  import { api } from '$lib/api';
+  import AppSidebar from '$lib/components/app-sidebar.svelte';
+  import StudyPlanCreditProgress from '$lib/components/study-plan/study-plan-credit-progress.svelte';
+  import StudyPlanFavoriteCourseList from '$lib/components/study-plan/study-plan-favorite-course-list.svelte';
+  import StudyPlanTerm from '$lib/components/study-plan/study-plan-term.svelte';
+  import { studyProgramMapper } from '$lib/mapper';
+  import { getCartSelectionController } from '$lib/stores/cart-selection.svelte';
+  import {
+    CART_PROMISE_KEY,
+    type CartPromise,
+    getUserCartStore,
+  } from '$lib/stores/user-cart';
+
+  import {
+    BookMarked,
+    Calculator,
+    ChevronDown,
+    Loader2,
+    Menu,
+    Plus,
+  } from '@lucide/svelte';
+  import { getContext } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { slide } from 'svelte/transition';
+  import toast from 'svelte-french-toast';
+
+  import { Button } from '@cugetreg/ui/atoms/button';
+  import { Input } from '@cugetreg/ui/atoms/input';
+  import { useLocale } from '@cugetreg/ui/i18n';
+  import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
+  import { SelectTimetable } from '@cugetreg/ui/molecules/select-timetable';
+  import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
+  import {
+    FACULTIES,
+    type FacultyId,
+    UNKNOWN_FACULTY,
+  } from '@cugetreg/utils/faculty';
+  import type {
+    GenEdType,
+    Semester,
+    StudyProgram,
+  } from '@cugetreg/zod-schemas';
+
+  import type { PageProps } from './$types';
+
+  const { data }: PageProps = $props();
+
+  const locale = useLocale();
+
+  const faculty = $derived(
+    FACULTIES[data.user.faculty as FacultyId] ?? UNKNOWN_FACULTY,
+  );
+
+  // --- real study plans -------------------------------------------------------
+  const STUDY_PROGRAMS: StudyProgram[] = ['T', 'I', 'S'];
+  const SEMESTER_LABEL: Record<Semester, string> = {
+    FIRST: 'เทอม 1',
+    SECOND: 'เทอม 2',
+    SUMMER: 'ภาคฤดูร้อน',
+  };
+  const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
+  const BASE_YEARS = 4;
+  const CARD_COLORS = ['pink', 'purple', 'mint', 'yellow'] as const;
+
+  // Same curriculum category → same card colour, stable across renders.
+  function colorForCategory(categoryId: string) {
+    let h = 0;
+    for (let i = 0; i < categoryId.length; i++) {
+      h = (h * 31 + categoryId.charCodeAt(i)) >>> 0;
+    }
+    return CARD_COLORS[h % CARD_COLORS.length];
+  }
+
+  // Always render the full 4-year grid (plus any extra terms) so empty terms
+  // still show their "เพิ่มรายวิชา" button; the plan's items drop into their slots.
+  const years = $derived.by(() => {
+    const items = data.detail?.items ?? [];
+    const categories = data.detail?.categories ?? [];
+    const creditTargets = data.detail?.creditTargets ?? [];
+    const extra = data.detail?.plan.extraTerms ?? 0;
+    const yearCount = BASE_YEARS + Math.ceil(extra / TERMS.length);
+    return Array.from({ length: yearCount }, (_, i) => i + 1).map((year) => ({
+      year,
+      terms: TERMS.map((semester) => {
+        const termItems = items.filter(
+          (i) => i.yearOfStudy === year && i.semester === semester,
+        );
+        // Only targets scoped to this exact (year, semester) show as a badge —
+        // matches the design, where e.g. summer terms drop the faculty-credit
+        // badge because no target is scoped to them.
+        const categoryBadges = creditTargets
+          .filter((t) => t.yearOfStudy === year && t.semester === semester)
+          .map((t) => {
+            const current = termItems
+              .filter((i) => i.categoryId === t.categoryId)
+              .reduce((sum, i) => sum + Number(i.course.credit || 0), 0);
+            return {
+              label: categories.find((c) => c.id === t.categoryId)?.name ?? '',
+              current,
+              target: t.targetCredit,
+            };
+          });
+        return {
+          semester,
+          TermName: SEMESTER_LABEL[semester],
+          hasItems: termItems.length > 0,
+          categoryBadges,
+          totalCredits: termItems.reduce(
+            (sum, i) => sum + Number(i.course.credit || 0),
+            0,
+          ),
+          courses: termItems.map((i) => ({
+            id: i.id,
+            CourseCode: i.courseNo,
+            CourseName:
+              locale.current === 'en'
+                ? i.course.courseNameEn
+                : i.course.courseNameTh,
+            CourseCredit: Number(i.course.credit || 0),
+            color: colorForCategory(i.categoryId),
+            removable: true,
+          })),
+        };
+      }),
+    }));
+  });
+
+  async function addTerm() {
+    const planId = data.detail?.plan.id;
+    if (!planId) return;
+    try {
+      await api.post(`/study-plans/${planId}/terms`);
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to add term', { position: 'bottom-right' });
+    }
+  }
+
+  // --- plan selection + creation ---------------------------------------------
+  function switchPlan(id: string) {
+    if (id === data.detail?.plan.id) return;
+    void goto(`?planId=${id}`, { invalidateAll: true });
+  }
+
+  let creating = $state(false);
+  let newName = $state('');
+  let newProgram = $state<StudyProgram | null>(null);
+  let planKind = $state<'custom' | 'curriculum'>('curriculum');
+  let newFaculty = $state('');
+  let newDepartment = $state('');
+  let newCreditTotal = $state(120);
+  let newCreditElective = $state(0);
+  let newCreditGenEd = $state(0);
+  let newCreditFree = $state(0);
+  let submitting = $state(false);
+
+  const facultyOptions = $derived([
+    ...new Set(data.curricula.map((c) => c.faculty)),
+  ]);
+  const departmentOptions = $derived(
+    [
+      ...new Set(
+        data.curricula
+          .filter((c) => c.faculty === newFaculty)
+          .map((c) => c.department)
+          .filter((d): d is string => !!d),
+      ),
+    ].sort(),
+  );
+  // Only faculty+department is exposed in the form; when more than one
+  // curriculum shares that pair, the first match is used.
+  const matchedCurriculum = $derived(
+    data.curricula.find(
+      (c) => c.faculty === newFaculty && c.department === newDepartment,
+    ) ?? null,
+  );
+
+  const createReady = $derived(
+    !!newName.trim() &&
+      !!newProgram &&
+      (planKind === 'custom' ? true : !!matchedCurriculum),
+  );
+
+  function openCreate() {
+    newName = '';
+    newProgram = null;
+    planKind = 'curriculum';
+    newFaculty = '';
+    newDepartment = '';
+    newCreditTotal = 120;
+    newCreditElective = 0;
+    newCreditGenEd = 0;
+    newCreditFree = 0;
+    creating = true;
+  }
+
+  async function createPlan() {
+    if (!createReady || submitting) return;
+    submitting = true;
+    try {
+      const res = await api.post('/study-plans', {
+        name: newName.trim(),
+        studyProgram: newProgram,
+        ...(planKind === 'curriculum'
+          ? { curriculumId: matchedCurriculum?.id }
+          : {
+              customCategories: [
+                { name: 'วิชาเลือกคณะ', targetCredit: newCreditElective },
+                { name: 'Gen Ed', targetCredit: newCreditGenEd },
+                { name: 'วิชาเสรี', targetCredit: newCreditFree },
+                { name: 'หน่วยกิตรวม', targetCredit: newCreditTotal },
+              ],
+            }),
+      });
+      creating = false;
+      await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
+    } catch {
+      toast.error('Failed to create study plan', { position: 'bottom-right' });
+    } finally {
+      submitting = false;
+    }
+  }
+
+  let removing = $state(false);
+
+  async function removeItem(itemId: string) {
+    const planId = data.detail?.plan.id;
+    if (!planId || removing) return;
+    removing = true;
+    try {
+      await api.delete(`/study-plans/${planId}/items/${itemId}`);
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to remove course', { position: 'bottom-right' });
+    } finally {
+      removing = false;
+    }
+  }
+
+  // Which of the plan's categories a newly picked course lands in: a Gen-Ed
+  // course goes to the category named "Gen Ed" (case-insensitive) if the plan
+  // has one, everything else goes to the first non-Gen-Ed category — the plan
+  // always has at least one (curriculum copy-in, or the 4 custom categories).
+  function categoryForCourse(genEdType: GenEdType) {
+    const categories = data.detail?.categories ?? [];
+    const isGenEd = genEdType !== 'NO';
+    const genEdCategory = categories.find((c) => /gen.?ed/i.test(c.name));
+    if (isGenEd && genEdCategory) return genEdCategory.id;
+    return categories.find((c) => c !== genEdCategory)?.id ?? categories[0]?.id;
+  }
+
+  let addingCourse = $state(false);
+
+  async function addCourse(
+    yearOfStudy: number,
+    semester: Semester,
+    courseNo: string,
+    genEdType: GenEdType,
+  ) {
+    const planId = data.detail?.plan.id;
+    const categoryId = categoryForCourse(genEdType);
+    if (!planId || !categoryId || addingCourse) {
+      if (!categoryId) {
+        toast.error('This plan has no category to add courses to', {
+          position: 'bottom-right',
+        });
+      }
+      return;
+    }
+    addingCourse = true;
+    try {
+      await api.post(`/study-plans/${planId}/items`, {
+        courseNo,
+        yearOfStudy,
+        semester,
+        categoryId,
+      });
+      await invalidateAll();
+    } catch (err) {
+      const code = (err as { response?: { data?: { error?: string } } })
+        .response?.data?.error;
+      toast.error(
+        code === 'COURSE_ALREADY_IN_PLAN'
+          ? 'This course is already in the plan'
+          : 'Failed to add course',
+        { position: 'bottom-right' },
+      );
+    } finally {
+      addingCourse = false;
+    }
+  }
+
+  let importingFromCart = $state(false);
+
+  // Imports every course the user's real schedule has for this semester —
+  // shortcut: no per-course picker yet, so it's all-or-nothing; upgrade to a
+  // checklist if students need to import only some of them.
+  async function addFromCart(yearOfStudy: number, semester: Semester) {
+    const planId = data.detail?.plan.id;
+    const categoryId = categoryForCourse('NO');
+    if (!planId || !categoryId || importingFromCart) return;
+    importingFromCart = true;
+    try {
+      const candidatesRes = await api.get(
+        `/study-plans/${planId}/cart-candidates`,
+        { params: { semester } },
+      );
+      const candidates = candidatesRes.data.data as { cartItemId: string }[];
+      if (candidates.length === 0) {
+        toast.error('No matching courses in your main timetable', {
+          position: 'bottom-right',
+        });
+        return;
+      }
+      await api.post(`/study-plans/${planId}/items/from-cart`, {
+        yearOfStudy,
+        semester,
+        categoryId,
+        cartItemIds: candidates.map((c) => c.cartItemId),
+      });
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to import from your timetable', {
+        position: 'bottom-right',
+      });
+    } finally {
+      importingFromCart = false;
+    }
+  }
+
+  const userCart = getUserCartStore();
+  const cartPromise = getContext<CartPromise>(CART_PROMISE_KEY);
+  const cartSelection = getCartSelectionController();
+
+  let sidebarExpanded = $state(true);
+  let openPanel = $state<string | null>(null);
+  let activePanel = $state<string | null>('sidebar');
+  let isCreditOpen = $state(true);
+  let isFavoriteOpen = $state(true);
+  const mobileMedia = new MediaQuery('max-width: 767px', false);
+  const isMobile = $derived(mobileMedia.current);
+
+  function toggleSidebar() {
+    sidebarExpanded = !sidebarExpanded;
+    if (sidebarExpanded) openPanel = null;
+  }
+
+  function focusCredit() {
+    if (sidebarExpanded && isCreditOpen && !isFavoriteOpen) {
+      isCreditOpen = false;
+      activePanel = null;
+      return;
+    }
+    sidebarExpanded = true;
+    isCreditOpen = true;
+    isFavoriteOpen = false;
+    activePanel = 'credit_only';
+  }
+
+  function focusFavorite() {
+    if (sidebarExpanded && isFavoriteOpen && !isCreditOpen) {
+      isFavoriteOpen = false;
+      activePanel = null;
+      return;
+    }
+    sidebarExpanded = true;
+    isCreditOpen = false;
+    isFavoriteOpen = true;
+    activePanel = 'favorite_only';
+  }
+
+  const mockFavoriteCourses = [
+    {
+      id: 'favorite-1',
+      courseCode: '0000000',
+      courseName: 'PARAGRAP WRITING',
+      genEdType: 'HU',
+    },
+    {
+      id: 'favorite-2',
+      courseCode: '0000000',
+      courseName: 'A VERY LONG SUB...',
+    },
+    {
+      id: 'favorite-3',
+      courseCode: '0000000',
+      courseName: 'ART SCI FIND HAP',
+      genEdType: 'SC',
+    },
+    {
+      id: 'favorite-4',
+      courseCode: '0000000',
+      courseName: 'ART HAP FIND SCI',
+      genEdType: 'SO',
+    },
+  ] as const;
+
+  const CREDIT_COLORS = ['#4A70C6', '#29CDB0', '#FACC3D', '#7D68F5', '#F472B6'];
+
+  // Plan-wide credit targets (no yearOfStudy/semester) drive the sidebar —
+  // the "หน่วยกิตรวม" category sums every item in the plan regardless of
+  // category, the rest sum only their own category's items.
+  const creditProgress = $derived.by(() => {
+    const categories = data.detail?.categories ?? [];
+    const items = data.detail?.items ?? [];
+    const planWide = (data.detail?.creditTargets ?? []).filter(
+      (t) => t.yearOfStudy === null && t.semester === null,
+    );
+    return planWide.map((t, i) => {
+      const category = categories.find((c) => c.id === t.categoryId);
+      const current = (
+        category?.name === 'หน่วยกิตรวม'
+          ? items
+          : items.filter((it) => it.categoryId === t.categoryId)
+      ).reduce((sum, it) => sum + Number(it.course.credit || 0), 0);
+      return {
+        id: t.id,
+        label: category?.name ?? '',
+        current,
+        target: t.targetCredit,
+        color: CREDIT_COLORS[i % CREDIT_COLORS.length],
+      };
+    });
+  });
+
+  let editingCredits = $state(false);
+  let creditDraft = $state<Record<string, number>>({});
+  let savingCredits = $state(false);
+
+  function openEditCredits() {
+    creditDraft = Object.fromEntries(
+      creditProgress.map((c) => [c.id, c.target]),
+    );
+    editingCredits = true;
+  }
+
+  async function saveCredits() {
+    const planId = data.detail?.plan.id;
+    if (!planId || savingCredits) return;
+    savingCredits = true;
+    try {
+      await Promise.all(
+        creditProgress
+          .filter((c) => creditDraft[c.id] !== c.target)
+          .map((c) =>
+            api.patch(`/study-plans/${planId}/custom-credit-targets/${c.id}`, {
+              targetCredit: creditDraft[c.id],
+            }),
+          ),
+      );
+      editingCredits = false;
+      await invalidateAll();
+    } catch {
+      toast.error('Failed to save credit targets', {
+        position: 'bottom-right',
+      });
+    } finally {
+      savingCredits = false;
+    }
+  }
+</script>
+
+<div class="relative flex h-full flex-col overflow-hidden bg-white">
+  <div class="relative flex flex-1 overflow-hidden">
+    <AppSidebar
+      showSidebar={!isMobile}
+      panelWidth="490px"
+      bind:expanded={sidebarExpanded}
+      bind:openPanel
+      bind:activePanel
+    >
+      {#snippet iconItems()}
+        <Sidebar.MenuItem>
+          <div class="-mt-[0px]">
+            <Sidebar.MenuButton
+              onclick={toggleSidebar}
+              isActive={sidebarExpanded && activePanel === 'sidebar'}
+              size="lg"
+              tooltipContent="เมนู"
+              class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+            >
+              <Menu size="20" strokeWidth={2.5} />
+            </Sidebar.MenuButton>
+          </div>
+        </Sidebar.MenuItem>
+        <Sidebar.MenuItem>
+          <div class="mt-[18px]">
+            <Sidebar.MenuButton
+              onclick={focusCredit}
+              isActive={activePanel === 'credit_only'}
+              size="lg"
+              tooltipContent="หน่วยกิต"
+              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+            >
+              <Calculator size="20" strokeWidth={2.5} />
+            </Sidebar.MenuButton>
+          </div>
+        </Sidebar.MenuItem>
+        <Sidebar.MenuItem>
+          <div class="mt-[-10px]">
+            <Sidebar.MenuButton
+              onclick={focusFavorite}
+              isActive={activePanel === 'favorite_only'}
+              size="lg"
+              tooltipContent="วิชาที่ถูกใจ"
+              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+            >
+              <BookMarked size="20" strokeWidth={2.5} />
+            </Sidebar.MenuButton>
+          </div>
+        </Sidebar.MenuItem>
+      {/snippet}
+
+      {#snippet panelContent({ expanded })}
+        {#if expanded}
+          <div class="relative mb-6 flex flex-col gap-2">
+            {#await cartPromise}
+              <div
+                class="flex items-center justify-center gap-2 px-2 py-8 text-gray-400"
+              >
+                <Loader2 class="animate-spin" size={24} />
+                <span class="text-sm">กำลังโหลดตารางเรียน...</span>
+              </div>
+            {:then}
+              <SelectTimetable
+                class="px-2 pt-5"
+                options={$userCart.cartList?.map((item) => ({
+                  name: item.name,
+                  id: item.id,
+                })) ?? []}
+                bind:value={
+                  () => cartSelection.selectedId,
+                  (id) => void cartSelection.select(id)
+                }
+                semester={$userCart.currentCart.semester}
+                semesterType={$userCart.currentCart.studyProgram}
+                academicYear={$userCart.currentCart.academicYear}
+              />
+            {:catch}
+              <div
+                class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"
+              >
+                โหลดตารางเรียนไม่สำเร็จ
+              </div>
+            {/await}
+          </div>
+          <hr class="mb-6 border-t border-neutral-100" />
+
+          {@render CreditContent()}
+          {@render FavoriteContent()}
+        {/if}
+      {/snippet}
+
+      <div class="flex min-h-full flex-col gap-8 bg-white px-6 py-8 md:px-12">
+        <div class="flex flex-col gap-4">
+          <div class="flex flex-row justify-between gap-6">
+            <h1 class="text-3xl font-bold text-black">จัดแผนการเรียน</h1>
+
+            <div class="flex flex-wrap gap-3">
+              <Button
+                variant="outlined"
+                color="neutral"
+                class="text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
+              >
+                คืนค่าเดิม
+              </Button>
+              {#if data.detail}
+                <Button
+                  class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+                  onclick={() =>
+                    goto(`/study-plan/grades?planId=${data.detail?.plan.id}`)}
+                >
+                  คำนวนเกรด
+                </Button>
+              {/if}
+            </div>
+          </div>
+
+          <div class="flex w-full flex-row items-center justify-between gap-6">
+            <div
+              class="flex flex-row items-center gap-6 text-[16px] text-black"
+            >
+              <p>คณะ{faculty.th}</p>
+              <p>สาขา{data.user.department || '-'}</p>
+            </div>
+            {#if data.detail}
+              <div class="flex shrink-0 items-center">
+                <EditSchedule
+                  class="gap-2 lg:gap-0"
+                  bind:currentScheduleId={
+                    () => data.detail?.plan.id ?? '', (id) => switchPlan(id)
+                  }
+                  schedules={data.plans.map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                  }))}
+                  onAddSchedule={openCreate}
+                />
+              </div>
+            {/if}
+          </div>
+        </div>
+
+        {#if creating}
+          <div
+            class="mx-auto flex w-full max-w-md flex-col items-center gap-6 py-10"
+          >
+            <BookMarked size={48} class="text-[#4A70C6]" />
+            <div class="text-center">
+              <h2 class="text-xl font-bold text-black">
+                วางแผนการเรียนในแบบของคุณ
+              </h2>
+              <p class="mt-1 text-sm text-gray-500">
+                จัดตารางวิชาที่อยากเรียนล่วงหน้าได้ตลอดหลักสูตร
+                ติดตามความคืบหน้าของหน่วยกิต พร้อมคำนวณเกรดเพื่อวางแผนไปสู่
+                เป้าหมายการเรียนของคุณ
+              </p>
+            </div>
+
+            <label class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">ชื่อแผนการเรียน</span>
+              <Input bind:value={newName} placeholder="เช่น แผนการเรียน 1" />
+            </label>
+
+            <div class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">รูปแบบ</span>
+              <div class="flex gap-3">
+                <Button
+                  variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
+                  color="neutral"
+                  class={planKind === 'curriculum'
+                    ? 'flex-1 bg-[#4A70C6] text-white'
+                    : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                  onclick={() => (planKind = 'curriculum')}
+                >
+                  ตามหลักสูตร
+                </Button>
+                <Button
+                  variant={planKind === 'custom' ? 'solid' : 'outlined'}
+                  color="neutral"
+                  class={planKind === 'custom'
+                    ? 'flex-1 bg-[#4A70C6] text-white'
+                    : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                  onclick={() => (planKind = 'custom')}
+                >
+                  กำหนดเอง
+                </Button>
+              </div>
+            </div>
+
+            <div class="flex w-full flex-col gap-2">
+              <span class="text-sm text-[#353745]">ระบบการศึกษา</span>
+              <div class="flex gap-3">
+                {#each STUDY_PROGRAMS as program (program)}
+                  <Button
+                    variant={newProgram === program ? 'solid' : 'outlined'}
+                    color="neutral"
+                    class={newProgram === program
+                      ? 'flex-1 bg-[#4A70C6] text-white'
+                      : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+                    onclick={() => (newProgram = program)}
+                  >
+                    {studyProgramMapper(program, locale.current)}
+                  </Button>
+                {/each}
+              </div>
+            </div>
+
+            {#if planKind === 'curriculum'}
+              <label class="flex w-full flex-col gap-2">
+                <span class="text-sm text-[#353745]">คณะ</span>
+                <select
+                  bind:value={newFaculty}
+                  onchange={() => (newDepartment = '')}
+                  class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                >
+                  <option value="" disabled>เลือกคณะ</option>
+                  {#each facultyOptions as code (code)}
+                    <option value={code}>
+                      {FACULTIES[code as FacultyId]?.th ?? code}
+                    </option>
+                  {/each}
+                </select>
+              </label>
+
+              {#if newFaculty}
+                <label class="flex w-full flex-col gap-2">
+                  <span class="text-sm text-[#353745]">ภาควิชา</span>
+                  <select
+                    bind:value={newDepartment}
+                    class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+                  >
+                    <option value="" disabled>เลือกภาควิชา</option>
+                    {#each departmentOptions as dept (dept)}
+                      <option value={dept}>{dept}</option>
+                    {/each}
+                  </select>
+                </label>
+              {/if}
+
+              {#if newFaculty && departmentOptions.length === 0}
+                <p class="text-xs text-gray-400">
+                  ยังไม่มีหลักสูตรให้เลือกในคณะนี้
+                </p>
+              {/if}
+            {:else}
+              <div class="flex w-full flex-col gap-3">
+                <span class="text-sm text-[#353745]">หน่วยกิต</span>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">หน่วยกิตรวม</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditTotal}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">วิชาเลือกคณะ</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditElective}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">Gen ed</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditGenEd}
+                  />
+                </label>
+                <label class="flex items-center justify-between gap-3">
+                  <span class="text-sm text-[#353745]">วิชาเสรี</span>
+                  <Input
+                    type="number"
+                    min="0"
+                    class="w-24 text-right"
+                    bind:value={newCreditFree}
+                  />
+                </label>
+              </div>
+            {/if}
+
+            <div class="flex w-full gap-3">
+              {#if data.detail}
+                <Button
+                  variant="outlined"
+                  color="neutral"
+                  class="flex-1"
+                  onclick={() => (creating = false)}
+                >
+                  ยกเลิก
+                </Button>
+              {/if}
+              <Button
+                class="flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+                disabled={!createReady || submitting}
+                onclick={createPlan}
+              >
+                สร้างแผนการเรียน
+              </Button>
+            </div>
+          </div>
+        {:else if !data.detail}
+          <div
+            class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
+          >
+            <p>ยังไม่มีแผนการเรียน</p>
+            <Button
+              class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              onclick={openCreate}
+            >
+              สร้างแผนการเรียน
+            </Button>
+          </div>
+        {:else}
+          <div class="flex flex-col gap-10">
+            {#each years as studyYear (studyYear.year)}
+              <section class="flex flex-col gap-4">
+                <h2 class="text-2xl font-bold text-black">
+                  ปี {studyYear.year}
+                </h2>
+                <div class="flex flex-col gap-6">
+                  {#each studyYear.terms as term (term.TermName)}
+                    <StudyPlanTerm
+                      TermName={term.TermName}
+                      categoryBadges={term.categoryBadges}
+                      totalCredits={term.totalCredits}
+                      courses={term.courses}
+                      open={term.hasItems || term.semester !== 'SUMMER'}
+                      studyProgram={data.detail.plan.studyProgram}
+                      semester={term.semester}
+                      onAddCourse={(courseNo, genEdType) =>
+                        addCourse(
+                          studyYear.year,
+                          term.semester,
+                          courseNo,
+                          genEdType,
+                        )}
+                      onAddFromCart={() =>
+                        addFromCart(studyYear.year, term.semester)}
+                      onRemoveCourse={removeItem}
+                    />
+                  {/each}
+                </div>
+              </section>
+            {/each}
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-[12px] border border-[#DFEDFD] bg-[#DFEDFD] px-8 py-5 text-[18px] font-bold text-[#324376]"
+              onclick={addTerm}
+            >
+              เพิ่มเทอม
+              <Plus size={24} strokeWidth={3} />
+            </button>
+          </div>
+        {/if}
+      </div>
+    </AppSidebar>
+  </div>
+</div>
+
+{#snippet CreditContent(collapsible = true)}
+  <div>
+    {#if collapsible}
+      <button
+        onclick={() => (isCreditOpen = !isCreditOpen)}
+        aria-expanded={isCreditOpen}
+        class="mb-4 flex w-full items-center justify-between"
+      >
+        <h2 class="text-on-surface text-lg/[20px] font-medium">หน่วยกิต</h2>
+        <ChevronDown
+          size={20}
+          class="text-gray-400 transition-transform duration-200 {isCreditOpen
+            ? 'rotate-180'
+            : ''}"
+        />
+      </button>
+    {:else}
+      <div class="mb-4 flex w-full items-center justify-between">
+        <h2 class="text-on-surface text-lg/[20px] font-medium">หน่วยกิต</h2>
+      </div>
+    {/if}
+    {#if !collapsible || isCreditOpen}
+      <div
+        class="flex flex-col gap-8 px-1 pb-6"
+        transition:slide={{ duration: 250, easing: cubicOut }}
+      >
+        <div class="flex flex-col gap-7">
+          {#each creditProgress as item (item.id)}
+            {#if editingCredits}
+              <label class="flex items-center justify-between gap-3 text-sm">
+                <span>{item.label}</span>
+                <input
+                  type="number"
+                  min="0"
+                  bind:value={creditDraft[item.id]}
+                  class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
+                />
+              </label>
+            {:else}
+              <StudyPlanCreditProgress
+                label={item.label}
+                current={item.current}
+                target={item.target}
+                color={item.color}
+              />
+            {/if}
+          {/each}
+        </div>
+
+        <div class="flex gap-7">
+          <Button
+            class="h-12 flex-[2] bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+            onclick={() =>
+              data.detail &&
+              goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
+          >
+            คำนวณเกรด
+          </Button>
+          {#if editingCredits}
+            <Button
+              class="h-12 flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              disabled={savingCredits}
+              onclick={saveCredits}
+            >
+              ยืนยัน
+            </Button>
+          {:else}
+            <Button
+              variant="outlined"
+              color="neutral"
+              class="h-12 flex-1 text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
+              disabled={creditProgress.length === 0}
+              onclick={openEditCredits}
+            >
+              แก้ไข
+            </Button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+    <hr class="mb-6 border-t border-neutral-100" />
+  </div>
+{/snippet}
+
+{#snippet FavoriteContent(collapsible = true)}
+  <div>
+    {#if collapsible}
+      <button
+        onclick={() => (isFavoriteOpen = !isFavoriteOpen)}
+        aria-expanded={isFavoriteOpen}
+        class="mb-4 flex w-full items-center justify-between"
+      >
+        <h2 class="text-on-surface text-lg/[20px] font-medium">วิชาที่ถูกใจ</h2>
+        <ChevronDown
+          size={20}
+          class="text-gray-400 transition-transform duration-200 {isFavoriteOpen
+            ? 'rotate-180'
+            : ''}"
+        />
+      </button>
+    {:else}
+      <div class="mb-4 flex w-full items-center justify-between">
+        <h2 class="text-on-surface text-lg/[20px] font-medium">วิชาที่ถูกใจ</h2>
+      </div>
+    {/if}
+    {#if !collapsible || isFavoriteOpen}
+      <div transition:slide={{ duration: 250, easing: cubicOut }}>
+        <StudyPlanFavoriteCourseList courses={[...mockFavoriteCourses]} />
+      </div>
+    {/if}
+    <hr class="mb-6 border-t border-neutral-100" />
+  </div>
+{/snippet}

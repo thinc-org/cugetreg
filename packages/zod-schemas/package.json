@@ -32,6 +32,7 @@
     "./carts-response": "./carts.response.schema.ts",
     "./courses": "./courses.schema.ts",
     "./courses-response": "./courses.response.schema.ts",
+    "./curricula-response": "./curricula.response.schema.ts",
     "./public-carts": "./publicCarts.schema.ts",
     "./public-carts-response": "./publicCarts.response.schema.ts",
     "./reviews": "./reviews.schema.ts",

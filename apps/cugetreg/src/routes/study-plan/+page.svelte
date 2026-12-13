@@ -75,14 +75,29 @@
   };
   const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
   const CARD_COLORS = ['pink', 'purple', 'mint', 'yellow'] as const;
+  // Matches each CardColor's actual border hex in study-plan-course-card.svelte —
+  // keeping both arrays in the same order is what makes the sidebar's credit-progress
+  // bar colour match the course cards in that category.
+  const CARD_COLOR_HEX: Record<(typeof CARD_COLORS)[number], string> = {
+    pink: '#C7117F',
+    purple: '#8170F1',
+    mint: '#2BD6AD',
+    yellow: '#E39600',
+  };
+  const TOTAL_CATEGORY_COLOR = '#4A70C6';
 
-  // Same curriculum category → same card colour, stable across renders.
-  function colorForCategory(categoryId: string) {
-    let h = 0;
-    for (let i = 0; i < categoryId.length; i++) {
-      h = (h * 31 + categoryId.charCodeAt(i)) >>> 0;
-    }
-    return CARD_COLORS[h % CARD_COLORS.length];
+  // Same (non-total) category → same colour everywhere, by its position among
+  // the plan's own non-total categories — shared by both the course cards and
+  // the sidebar credit-progress bars below.
+  function categoryColorIndex(categoryId: string | null) {
+    if (!categoryId) return -1;
+    const nonTotal = (data.detail?.categories ?? []).filter((c) => !c.isTotal);
+    return nonTotal.findIndex((c) => c.id === categoryId);
+  }
+
+  function colorForCategory(categoryId: string | null) {
+    const idx = categoryColorIndex(categoryId);
+    return idx === -1 ? CARD_COLORS[0] : CARD_COLORS[idx % CARD_COLORS.length];
   }
 
   // The first 2 digits of a Chula student id are the (2-digit Buddhist Era)
@@ -189,7 +204,7 @@
               CourseCode: i.courseNo,
               CourseName: i.course.abbrName,
               CourseCredit: Number(i.course.credit || 0),
-              color: colorForCategory(i.categoryId ?? 'uncategorized'),
+              color: colorForCategory(i.categoryId),
               // Courses the curriculum requires are locked; only the student's
               // own additions (no requirementId) can be removed.
               removable: !i.requirementId,
@@ -615,8 +630,6 @@
     activePanel = 'favorite_only';
   }
 
-  const CREDIT_COLORS = ['#4A70C6', '#29CDB0', '#FACC3D', '#7D68F5', '#F472B6'];
-
   // One summed row per category — curriculum-based plans scope their credit
   // targets per term (multiple rows per category), custom plans use a single
   // plan-wide row; either way the sidebar shows one total per category. The
@@ -624,13 +637,14 @@
   // the rest sum only their own category's items. Only a category backed by
   // exactly one target row (custom plans) can have its number edited directly —
   // curriculum-based categories are fixed and never editable. หน่วยกิตรวม always
-  // sorts first.
+  // sorts first. Colour matches the course cards in that category (see
+  // categoryColorIndex above).
   const creditProgress = $derived.by(() => {
     const categories = data.detail?.categories ?? [];
     const items = data.detail?.items ?? [];
     const creditTargets = data.detail?.creditTargets ?? [];
     return categories
-      .map((category, i) => {
+      .map((category) => {
         const targets = creditTargets.filter(
           (t) => t.categoryId === category.id,
         );
@@ -649,7 +663,13 @@
           current,
           target,
           isTotal: category.isTotal,
-          color: CREDIT_COLORS[i % CREDIT_COLORS.length],
+          color: category.isTotal
+            ? TOTAL_CATEGORY_COLOR
+            : CARD_COLOR_HEX[
+                CARD_COLORS[
+                  categoryColorIndex(category.id) % CARD_COLORS.length
+                ]
+              ],
         };
       })
       .filter((c) => c !== null)
@@ -1265,7 +1285,7 @@
         class="flex flex-col gap-8 px-1 pb-6"
         transition:slide={{ duration: 250, easing: cubicOut }}
       >
-        <div class="flex flex-col gap-7">
+        <div class="flex flex-col gap-4">
           {#each creditProgress as item (item.id)}
             {#if editingCredits}
               <div class="flex items-center gap-2 text-sm">

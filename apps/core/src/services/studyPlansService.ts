@@ -154,6 +154,23 @@ export const studyPlansService = {
           });
         }
 
+        // Every plan — curriculum-based or custom — gets a "หน่วยกิตรวม" total
+        // category, even official curricula that don't define one of their own:
+        // summed from the curriculum's own per-category targets.
+        const totalCategory = await tx.planCategory.create({
+          data: { planId: plan.id, name: "หน่วยกิตรวม", isTotal: true },
+        });
+        await tx.customCreditTarget.create({
+          data: {
+            planId: plan.id,
+            categoryId: totalCategory.id,
+            targetCredit: curriculum.creditTargets.reduce(
+              (sum, t) => sum + t.targetCredit,
+              0,
+            ),
+          },
+        });
+
         // Pre-fill every required course so the student starts from the curriculum's
         // template instead of an empty plan. itemOrder follows the requirement list order.
         let order = LexoRankService.INITIAL_RANK;

@@ -187,10 +187,7 @@
             courses: termItems.map((i) => ({
               id: i.id,
               CourseCode: i.courseNo,
-              CourseName:
-                locale.current === 'en'
-                  ? i.course.courseNameEn
-                  : i.course.courseNameTh,
+              CourseName: i.course.abbrName,
               CourseCredit: Number(i.course.credit || 0),
               color: colorForCategory(i.categoryId ?? 'uncategorized'),
               // Courses the curriculum requires are locked; only the student's
@@ -350,6 +347,46 @@
     } finally {
       submitting = false;
     }
+  }
+
+  // Generic "are you sure" gate shared by remove-course / unfavourite / delete-category —
+  // each of these used to fire immediately, which is too easy to trigger by mistake.
+  let confirmDelete = $state<{
+    kind: 'item' | 'favorite' | 'category';
+    id: string;
+    name: string;
+  } | null>(null);
+
+  function confirmDeleteTitle(kind: 'item' | 'favorite' | 'category') {
+    if (kind === 'item') return 'ลบรายวิชา';
+    if (kind === 'favorite') return 'ลบวิชาที่ถูกใจ';
+    return 'ลบหมวดหน่วยกิต';
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmDelete) return;
+    const { kind, id } = confirmDelete;
+    confirmDelete = null;
+    if (kind === 'item') await removeItem(id);
+    else if (kind === 'favorite') await unfavoriteCourse(id);
+    else await deleteCategory(id);
+  }
+
+  function requestRemoveItem(itemId: string) {
+    const name =
+      data.detail?.items.find((i) => i.id === itemId)?.course.courseNameTh ??
+      '';
+    confirmDelete = { kind: 'item', id: itemId, name };
+  }
+
+  function requestRemoveFavorite(courseNo: string) {
+    const name =
+      favorites.find((f) => f.courseNo === courseNo)?.abbrName ?? courseNo;
+    confirmDelete = { kind: 'favorite', id: courseNo, name };
+  }
+
+  function requestDeleteCategory(categoryId: string, name: string) {
+    confirmDelete = { kind: 'category', id: categoryId, name };
   }
 
   let removing = $state(false);
@@ -561,32 +598,43 @@
 
   const CREDIT_COLORS = ['#4A70C6', '#29CDB0', '#FACC3D', '#7D68F5', '#F472B6'];
 
-  // Plan-wide credit targets (no yearOfStudy/semester) drive the sidebar —
-  // the "หน่วยกิตรวม" category sums every item in the plan regardless of
-  // category, the rest sum only their own category's items.
+  // One summed row per category — curriculum-based plans scope their credit
+  // targets per term (multiple rows per category), custom plans use a single
+  // plan-wide row; either way the sidebar shows one total per category. The
+  // "หน่วยกิตรวม" category sums every item in the plan regardless of category,
+  // the rest sum only their own category's items. Only a category backed by
+  // exactly one target row (custom plans) can have its number edited directly —
+  // curriculum-based categories are fixed and never editable. หน่วยกิตรวม always
+  // sorts first.
   const creditProgress = $derived.by(() => {
     const categories = data.detail?.categories ?? [];
     const items = data.detail?.items ?? [];
-    const planWide = (data.detail?.creditTargets ?? []).filter(
-      (t) => t.yearOfStudy === null && t.semester === null,
-    );
-    return planWide.map((t, i) => {
-      const category = categories.find((c) => c.id === t.categoryId);
-      const current = (
-        category?.isTotal
-          ? items
-          : items.filter((it) => it.categoryId === t.categoryId)
-      ).reduce((sum, it) => sum + Number(it.course.credit || 0), 0);
-      return {
-        id: t.id,
-        categoryId: t.categoryId,
-        label: category?.name ?? '',
-        current,
-        target: t.targetCredit,
-        isTotal: category?.isTotal ?? false,
-        color: CREDIT_COLORS[i % CREDIT_COLORS.length],
-      };
-    });
+    const creditTargets = data.detail?.creditTargets ?? [];
+    return categories
+      .map((category, i) => {
+        const targets = creditTargets.filter(
+          (t) => t.categoryId === category.id,
+        );
+        if (targets.length === 0) return null;
+        const target = targets.reduce((sum, t) => sum + t.targetCredit, 0);
+        const current = (
+          category.isTotal
+            ? items
+            : items.filter((it) => it.categoryId === category.id)
+        ).reduce((sum, it) => sum + Number(it.course.credit || 0), 0);
+        return {
+          id: category.id,
+          categoryId: category.id,
+          targetId: targets.length === 1 ? targets[0]!.id : null,
+          label: category.name,
+          current,
+          target,
+          isTotal: category.isTotal,
+          color: CREDIT_COLORS[i % CREDIT_COLORS.length],
+        };
+      })
+      .filter((c) => c !== null)
+      .sort((a, b) => Number(b.isTotal) - Number(a.isTotal));
   });
 
   let editingCredits = $state(false);
@@ -623,11 +671,12 @@
     try {
       await Promise.all([
         ...creditProgress
-          .filter((c) => creditDraft[c.id] !== c.target)
+          .filter((c) => c.targetId && creditDraft[c.id] !== c.target)
           .map((c) =>
-            api.patch(`/study-plans/${planId}/custom-credit-targets/${c.id}`, {
-              targetCredit: creditDraft[c.id],
-            }),
+            api.patch(
+              `/study-plans/${planId}/custom-credit-targets/${c.targetId}`,
+              { targetCredit: creditDraft[c.id] },
+            ),
           ),
         ...(canEditCategories
           ? creditProgress
@@ -879,7 +928,7 @@
                         )}
                       onAddFromCart={() =>
                         addFromCart(studyYear.year, term.semester)}
-                      onRemoveCourse={removeItem}
+                      onRemoveCourse={requestRemoveItem}
                     />
                   {/each}
                 </div>
@@ -963,6 +1012,30 @@
       onCancel={() => (showDeletePlanModal = false)}
       onConfirm={deletePlan}
     />
+  </Modal>
+
+  <Modal
+    exitOnEsc
+    exitOnBackgroundClick
+    centered
+    dim
+    bind:show={
+      () => confirmDelete !== null,
+      (v) => {
+        if (!v) confirmDelete = null;
+      }
+    }
+  >
+    {#if confirmDelete}
+      <ConfirmDeleteSchedule
+        scheduleName={confirmDelete.name}
+        title={confirmDeleteTitle(confirmDelete.kind)}
+        question="คุณต้องการลบ"
+        confirmLabel="ลบ"
+        onCancel={() => (confirmDelete = null)}
+        onConfirm={handleConfirmDelete}
+      />
+    {/if}
   </Modal>
 </div>
 
@@ -1173,18 +1246,24 @@
                 {:else}
                   <span class="flex-1">{item.label}</span>
                 {/if}
-                <input
-                  type="number"
-                  min="0"
-                  disabled={item.isTotal}
-                  bind:value={creditDraft[item.id]}
-                  class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm disabled:bg-neutral-100"
-                />
+                {#if item.targetId}
+                  <input
+                    type="number"
+                    min="0"
+                    bind:value={creditDraft[item.id]}
+                    class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
+                  />
+                {:else}
+                  <span class="w-20 text-right text-neutral-500"
+                    >{item.target}</span
+                  >
+                {/if}
                 {#if canEditCategories && !item.isTotal}
                   <button
                     type="button"
                     class="text-xs text-red-500 hover:underline"
-                    onclick={() => deleteCategory(item.categoryId)}
+                    onclick={() =>
+                      requestDeleteCategory(item.categoryId, item.label)}
                   >
                     ลบ
                   </button>
@@ -1304,7 +1383,7 @@
             }))}
             termOptions={favoriteTermOptions}
             onAddCourse={addFavoriteToTerm}
-            onRemoveCourse={unfavoriteCourse}
+            onRemoveCourse={requestRemoveFavorite}
           />
         {/if}
       </div>

@@ -56,11 +56,6 @@
     }
   });
 
-  function openPicker(id: string) {
-    pickYear = termOptions[0]?.year ?? 1;
-    openId = id;
-  }
-
   function confirmAdd() {
     if (!openId) return;
     onAddCourse?.(openId, pickYear, pickSemester);
@@ -72,15 +67,21 @@
   {#each courses as course (course.id)}
     <div class="flex items-center gap-3 py-3">
       <Popover.Root
-        open={openId === course.id}
-        onOpenChange={(v) => {
-          if (!v) openId = null;
-        }}
+        bind:open={
+          () => openId === course.id,
+          (v) => {
+            if (v) {
+              openId = course.id;
+              pickYear = termOptions[0]?.year ?? 1;
+            } else if (openId === course.id) {
+              openId = null;
+            }
+          }
+        }
       >
         <Popover.Trigger
           class="text-primary flex shrink-0 items-center justify-center p-1"
           aria-label="เพิ่มรายวิชา"
-          onclick={() => openPicker(course.id)}
         >
           <Plus size={22} strokeWidth={2.5} />
         </Popover.Trigger>

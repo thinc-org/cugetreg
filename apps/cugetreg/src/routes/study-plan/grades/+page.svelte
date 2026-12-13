@@ -32,21 +32,15 @@
   const UNGRADED = 'ungraded';
   const WITHDRAWN = 'withdrawn';
 
-  // Chula's own published thresholds for the two honours ranks.
-  function honorsTier(gpax: number | null): string | null {
+  // Verbatim from Figma's "GPAX State" frame — exact text per tier, do not reword.
+  function gpaxStateMessage(gpax: number | null): string | null {
     if (gpax === null) return null;
-    if (gpax >= 3.5) return 'เกียรตินิยมอันดับ 1';
+    if (gpax >= 4) return 'ว่าที่เหรียญทอง';
+    if (gpax >= 3.6) return 'เกียรตินิยมอันดับ 1';
     if (gpax >= 3.25) return 'เกียรตินิยมอันดับ 2';
-    return null;
-  }
-
-  function encouragement(gpax: number | null): string {
-    if (gpax === null) return 'เริ่มกรอกเกรดเพื่อดูความคืบหน้าของคุณได้เลย!';
-    if (gpax >= 3.5) return 'ยอดเยี่ยมมาก! รักษาระดับนี้ไว้นะ 🎉';
-    if (gpax >= 3.25)
-      return 'เก่งมาก ใกล้ถึงเกียรตินิยมอันดับ 1 แล้ว สู้ต่ออีกนิด!';
-    if (gpax >= 2.5) return 'ทำได้ดีนะ พยายามต่อไปเพื่อผลลัพธ์ที่ดียิ่งขึ้น!';
-    return 'สู้ๆ นะ ความพยายามของวันนี้จะส่งผลดีในวันข้างหน้า';
+    if (gpax >= 2.5) return 'ทำได้ดี รักษาระดับไว้!';
+    if (gpax >= 2) return 'ผ่านฉิวเฉียด!';
+    return 'สู้อีกนิด อย่าเพิ่งถอดใจ!';
   }
 
   // Group terms into rows of 2, matching the side-by-side layout in the design.
@@ -187,15 +181,10 @@
     <p class="text-sm text-gray-500">
       หน่วยกิตรวม {data.grades.totalCredit}
     </p>
-    {#if honorsTier(data.grades.gpax)}
-      <p
-        class="mt-1 rounded-full bg-amber-100 px-4 py-1 text-sm font-medium text-amber-700"
-      >
-        🏅 {honorsTier(data.grades.gpax)}
+    {#if gpaxStateMessage(data.grades.gpax)}
+      <p class="mt-1 text-base font-bold text-[#4A70C6]">
+        {gpaxStateMessage(data.grades.gpax)}
       </p>
     {/if}
-    <p class="mt-2 text-sm text-gray-500">
-      {encouragement(data.grades.gpax)}
-    </p>
   </div>
 </div>

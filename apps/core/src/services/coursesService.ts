@@ -157,7 +157,7 @@ async function queryCourse(
           courseDescTh: row.course_desc_th,
           faculty: row.faculty,
           department: row.department ?? "",
-          credit: row.credit ?? "",
+          credit: row.credit != null ? Number(row.credit).toString() : "",
           creditHours: row.credit_hours ?? "",
         },
         stats: {

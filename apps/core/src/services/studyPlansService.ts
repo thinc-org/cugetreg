@@ -246,8 +246,9 @@ export const studyPlansService = {
     });
   },
 
-  // Reveals one more regular term past the base 4 years / 8 terms (e.g. a student who
-  // needs a 9th term). Purely a display-range counter — it does not create any items.
+  // Reveals one more term past the plan's base years (e.g. a student past
+  // their curriculum's normal duration). Purely a display-range counter — it
+  // does not create any items.
   addTerm: async (userId: string, planId: string) => {
     return prisma.$transaction(async (tx) => {
       await assertPlanOwner(tx, userId, planId);
@@ -270,9 +271,47 @@ export const studyPlansService = {
         throw new Error("NO_EXTRA_TERM");
       }
 
-      const extraYearIndex = Math.ceil(plan.extraTerms / 2);
-      const yearOfStudy = 4 + extraYearIndex;
-      const semester: Semester = plan.extraTerms % 2 === 1 ? "FIRST" : "SECOND";
+      // Mirrors the frontend's baseYears: a custom plan defaults to 4 years;
+      // a curriculum-based one reads it off the curriculum's own copy-in
+      // (credit-target rows and curriculum-required items, i.e. a
+      // requirementId) — both fixed at plan creation and never grow. Student-
+      // added items must NOT count here, or adding a course to an extra year
+      // would silently widen "base" and swallow that extra year.
+      let baseYears = 4;
+      if (plan.curriculumId) {
+        const [items, targets] = await Promise.all([
+          tx.studyPlanItem.findMany({
+            where: { planId, requirementId: { not: null } },
+            select: { yearOfStudy: true },
+          }),
+          tx.customCreditTarget.findMany({
+            where: { planId },
+            select: { yearOfStudy: true },
+          }),
+        ]);
+        const years = [
+          ...items.map((i) => i.yearOfStudy),
+          ...targets
+            .map((t) => t.yearOfStudy)
+            .filter((y): y is number => y !== null),
+        ];
+        if (years.length > 0) {
+          baseYears = Math.max(...years);
+        }
+      }
+
+      // Extra terms are revealed one at a time in FIRST → SECOND → SUMMER
+      // order per extra year — summer isn't free here like it is for the
+      // base years, so it only exists once explicitly added.
+      const extraYearIndex = Math.ceil(plan.extraTerms / 3);
+      const yearOfStudy = baseYears + extraYearIndex;
+      const positionInYear = plan.extraTerms - 3 * (extraYearIndex - 1);
+      const semester: Semester =
+        positionInYear === 1
+          ? "FIRST"
+          : positionInYear === 2
+            ? "SECOND"
+            : "SUMMER";
 
       const itemInTerm = await tx.studyPlanItem.findFirst({
         where: { planId, yearOfStudy, semester },

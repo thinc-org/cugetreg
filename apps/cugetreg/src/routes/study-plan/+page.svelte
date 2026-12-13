@@ -67,7 +67,6 @@
     SUMMER: 'ภาคฤดูร้อน',
   };
   const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
-  const BASE_YEARS = 4;
   const CARD_COLORS = ['pink', 'purple', 'mint', 'yellow'] as const;
 
   // Same curriculum category → same card colour, stable across renders.
@@ -87,35 +86,64 @@
     return planStartYear + (year - 1);
   }
 
-  // Always render the full 4-year grid so empty terms still show their
-  // "เพิ่มรายวิชา" button; the plan's items drop into their slots. Years past the
-  // base 4 only reveal FIRST/SECOND one at a time as extraTerms grows (addTerm
-  // increments it by exactly one each call) — SUMMER is always free, same as the
-  // base years. extraTerms counts FIRST then SECOND per extra year: year 5 FIRST=1,
-  // SECOND=2, year 6 FIRST=3, SECOND=4, ... matching removeTerm's slot math.
+  // How many years the plan's base structure spans before any "เพิ่มเทอม" extra
+  // terms. A custom (no-curriculum) plan defaults to 4; a curriculum-based
+  // plan isn't always exactly 4 years, so it's read off the curriculum's own
+  // copy-in instead: credit-target rows and curriculum-required items (those
+  // with a requirementId) are both fixed at plan creation and never grow —
+  // unlike student-added items, which must NOT count here, or adding a course
+  // to an extra year would silently widen "base" and swallow that extra year.
+  const baseYears = $derived.by(() => {
+    if (!data.detail?.plan.curriculumId) return 4;
+    const years = [
+      ...data.detail.items
+        .filter((i) => i.requirementId)
+        .map((i) => i.yearOfStudy),
+      ...data.detail.creditTargets
+        .map((t) => t.yearOfStudy)
+        .filter((y): y is number => y !== null),
+    ];
+    return years.length > 0 ? Math.max(...years) : 4;
+  });
+
+  // Always render the full base-year grid so empty terms still show their
+  // "เพิ่มรายวิชา" button; the plan's items drop into their slots. Years past
+  // baseYears only reveal one term at a time, in FIRST → SECOND → SUMMER
+  // order, as extraTerms grows (addTerm increments it by exactly one each
+  // call) — unlike the base years, summer here is NOT free; it only shows up
+  // once actually added, same as any other extra term.
   const extraTerms = $derived(data.detail?.plan.extraTerms ?? 0);
-  const extraYearCount = $derived(Math.ceil(extraTerms / 2));
-  // The one (year, semester) slot "ลบเทอมล่าสุด" would remove right now.
+  const extraYearCount = $derived(Math.ceil(extraTerms / 3));
+  // Maps an extraTerms count to the (year, semester) slot it revealed last —
+  // used both to render which terms exist and, via lastExtraSlot, to know
+  // exactly what "ลบเทอมล่าสุด" would remove right now.
+  function slotForExtraCount(count: number) {
+    const extraYearIndex = Math.ceil(count / 3);
+    const positionInYear = count - 3 * (extraYearIndex - 1); // 1, 2, or 3
+    const semester: Semester =
+      positionInYear === 1
+        ? 'FIRST'
+        : positionInYear === 2
+          ? 'SECOND'
+          : 'SUMMER';
+    return { year: baseYears + extraYearIndex, semester };
+  }
   const lastExtraSlot = $derived(
-    extraTerms > 0
-      ? {
-          year: BASE_YEARS + Math.ceil(extraTerms / 2),
-          semester: (extraTerms % 2 === 1 ? 'FIRST' : 'SECOND') as Semester,
-        }
-      : null,
+    extraTerms > 0 ? slotForExtraCount(extraTerms) : null,
   );
 
   const years = $derived.by(() => {
     const items = data.detail?.items ?? [];
     const categories = data.detail?.categories ?? [];
     const creditTargets = data.detail?.creditTargets ?? [];
-    const yearCount = BASE_YEARS + extraYearCount;
+    const yearCount = baseYears + extraYearCount;
     return Array.from({ length: yearCount }, (_, i) => i + 1).map((year) => {
-      const extraYearIndex = year - BASE_YEARS; // <= 0 for base years
+      const extraYearIndex = year - baseYears; // <= 0 for base years
       const termsForYear = TERMS.filter((semester) => {
-        if (extraYearIndex <= 0 || semester === 'SUMMER') return true;
-        const slotNumber =
-          2 * (extraYearIndex - 1) + (semester === 'FIRST' ? 1 : 2);
+        if (extraYearIndex <= 0) return true;
+        const positionInYear =
+          semester === 'FIRST' ? 1 : semester === 'SECOND' ? 2 : 3;
+        const slotNumber = 3 * (extraYearIndex - 1) + positionInYear;
         return slotNumber <= extraTerms;
       });
       return {
@@ -432,6 +460,20 @@
   // pool, not split by term.
   let favoriteContextYear = $state(1);
   let favoriteContextSemester = $state<Semester>('FIRST');
+
+  // Only offer terms that actually exist for the selected year (e.g. an extra
+  // year with just its FIRST term added shouldn't let you target its SECOND
+  // or SUMMER, which don't exist yet).
+  const favoriteContextSemesterOptions = $derived(
+    years
+      .find((y) => y.year === favoriteContextYear)
+      ?.terms.map((t) => t.semester) ?? [],
+  );
+  $effect(() => {
+    if (!favoriteContextSemesterOptions.includes(favoriteContextSemester)) {
+      favoriteContextSemester = favoriteContextSemesterOptions[0] ?? 'FIRST';
+    }
+  });
 
   interface FavoriteApiCourse {
     courseNo: string;
@@ -1183,7 +1225,7 @@
             bind:value={favoriteContextSemester}
             class="flex-1 rounded-lg border border-neutral-200 p-1 text-xs"
           >
-            {#each TERMS as semester (semester)}
+            {#each favoriteContextSemesterOptions as semester (semester)}
               <option value={semester}>{SEMESTER_LABEL[semester]}</option>
             {/each}
           </select>

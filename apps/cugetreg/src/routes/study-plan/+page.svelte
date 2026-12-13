@@ -55,8 +55,15 @@
     errorDialogOpen = true;
   }
 
-  const faculty = $derived(
-    FACULTIES[data.user.faculty as FacultyId] ?? UNKNOWN_FACULTY,
+  // The plan's own faculty/department (curriculum-based plans show the curriculum's,
+  // custom plans show what was set at creation) — falls back to the user's own profile
+  // only when no plan is selected yet.
+  const planFaculty = $derived(
+    FACULTIES[(data.detail?.plan.faculty ?? data.user.faculty) as FacultyId] ??
+      UNKNOWN_FACULTY,
+  );
+  const planDepartment = $derived(
+    data.detail?.plan.department ?? data.user.department ?? '-',
   );
 
   // --- real study plans -------------------------------------------------------
@@ -185,7 +192,7 @@
                   ? i.course.courseNameEn
                   : i.course.courseNameTh,
               CourseCredit: Number(i.course.credit || 0),
-              color: colorForCategory(i.categoryId),
+              color: colorForCategory(i.categoryId ?? 'uncategorized'),
               // Courses the curriculum requires are locked; only the student's
               // own additions (no requirementId) can be removed.
               removable: !i.requirementId,
@@ -285,9 +292,10 @@
   let newFaculty = $state('');
   let newCurriculumId = $state('');
   let newCreditTotal = $state(120);
-  let newCreditElective = $state(0);
-  let newCreditGenEd = $state(0);
-  let newCreditFree = $state(0);
+  // Custom (no-curriculum) plans need their own faculty/department for header display —
+  // there's no curriculum to derive it from.
+  let newCustomFaculty = $state('');
+  let newCustomDepartment = $state('');
   let submitting = $state(false);
 
   const facultyOptions = $derived([
@@ -305,7 +313,7 @@
   const createReady = $derived(
     !!newName.trim() &&
       !!newProgram &&
-      (planKind === 'custom' ? true : !!matchedCurriculum),
+      (planKind === 'custom' ? !!newCustomFaculty : !!matchedCurriculum),
   );
 
   function openCreate() {
@@ -315,9 +323,8 @@
     newFaculty = '';
     newCurriculumId = '';
     newCreditTotal = 120;
-    newCreditElective = 0;
-    newCreditGenEd = 0;
-    newCreditFree = 0;
+    newCustomFaculty = '';
+    newCustomDepartment = '';
     creating = true;
   }
 
@@ -331,12 +338,9 @@
         ...(planKind === 'curriculum'
           ? { curriculumId: matchedCurriculum?.id }
           : {
-              customCategories: [
-                { name: 'วิชาเลือกคณะ', targetCredit: newCreditElective },
-                { name: 'Gen Ed', targetCredit: newCreditGenEd },
-                { name: 'วิชาเสรี', targetCredit: newCreditFree },
-                { name: 'หน่วยกิตรวม', targetCredit: newCreditTotal },
-              ],
+              faculty: newCustomFaculty,
+              department: newCustomDepartment.trim() || undefined,
+              totalCredit: newCreditTotal,
             }),
       });
       creating = false;
@@ -370,34 +374,19 @@
     }
   }
 
-  // Which of the plan's categories a newly picked course lands in: a Gen-Ed
-  // course goes to the category named "Gen Ed" (case-insensitive) if the plan
-  // has one, everything else goes to the first non-Gen-Ed category — the plan
-  // always has at least one (curriculum copy-in, or the 4 custom categories).
-  function categoryForCourse(genEdType: GenEdType) {
-    const categories = data.detail?.categories ?? [];
-    const isGenEd = genEdType !== 'NO';
-    const genEdCategory = categories.find((c) => /gen.?ed/i.test(c.name));
-    if (isGenEd && genEdCategory) return genEdCategory.id;
-    return categories.find((c) => c !== genEdCategory)?.id ?? categories[0]?.id;
-  }
-
   let addingCourse = $state(false);
 
+  // categoryId is only passed for courses the student picks themselves (no
+  // requirementId) — they label the category themselves, or leave it unset.
   async function addCourse(
     yearOfStudy: number,
     semester: Semester,
     courseNo: string,
-    genEdType: GenEdType,
+    _genEdType: GenEdType,
+    categoryId?: string,
   ) {
     const planId = data.detail?.plan.id;
-    const categoryId = categoryForCourse(genEdType);
-    if (!planId || !categoryId || addingCourse) {
-      if (!categoryId) {
-        showError('แผนนี้ยังไม่มีหมวดวิชาให้เพิ่มรายวิชา');
-      }
-      return;
-    }
+    if (!planId || addingCourse) return;
     addingCourse = true;
     try {
       await api.post(`/study-plans/${planId}/items`, {
@@ -424,11 +413,11 @@
 
   // Imports every course the user's real schedule has for this semester —
   // shortcut: no per-course picker yet, so it's all-or-nothing; upgrade to a
-  // checklist if students need to import only some of them.
+  // checklist if students need to import only some of them. Lands
+  // uncategorized, same as any other student-added course.
   async function addFromCart(yearOfStudy: number, semester: Semester) {
     const planId = data.detail?.plan.id;
-    const categoryId = categoryForCourse('NO');
-    if (!planId || !categoryId || importingFromCart) return;
+    if (!planId || importingFromCart) return;
     importingFromCart = true;
     try {
       const candidatesRes = await api.get(
@@ -443,7 +432,6 @@
       await api.post(`/study-plans/${planId}/items/from-cart`, {
         yearOfStudy,
         semester,
-        categoryId,
         cartItemIds: candidates.map((c) => c.cartItemId),
       });
       await invalidateAll();
@@ -454,26 +442,14 @@
     }
   }
 
-  // --- which (year, semester) favourited courses get added to -----------------
-  // favoriteContextYear/Semester only pick which (plan-year, plan-semester)
-  // slot a favourited course gets ADDED to — favourites themselves are one
-  // pool, not split by term.
-  let favoriteContextYear = $state(1);
-  let favoriteContextSemester = $state<Semester>('FIRST');
-
-  // Only offer terms that actually exist for the selected year (e.g. an extra
-  // year with just its FIRST term added shouldn't let you target its SECOND
-  // or SUMMER, which don't exist yet).
-  const favoriteContextSemesterOptions = $derived(
-    years
-      .find((y) => y.year === favoriteContextYear)
-      ?.terms.map((t) => t.semester) ?? [],
+  // Only offer terms that actually exist (e.g. an extra year with just its
+  // FIRST term added shouldn't let you target its SECOND or SUMMER yet).
+  const favoriteTermOptions = $derived(
+    years.map((y) => ({
+      year: y.year,
+      semesters: y.terms.map((t) => t.semester),
+    })),
   );
-  $effect(() => {
-    if (!favoriteContextSemesterOptions.includes(favoriteContextSemester)) {
-      favoriteContextSemester = favoriteContextSemesterOptions[0] ?? 'FIRST';
-    }
-  });
 
   interface FavoriteApiCourse {
     courseNo: string;
@@ -527,15 +503,14 @@
     void loadFavorites();
   });
 
-  async function addFavoriteToTerm(courseNo: string) {
+  async function addFavoriteToTerm(
+    courseNo: string,
+    year: number,
+    semester: Semester,
+  ) {
     const course = favorites.find((f) => f.courseNo === courseNo);
     if (!course) return;
-    await addCourse(
-      favoriteContextYear,
-      favoriteContextSemester,
-      courseNo,
-      course.genEdType,
-    );
+    await addCourse(year, semester, courseNo, course.genEdType);
   }
 
   async function unfavoriteCourse(courseNo: string) {
@@ -598,15 +573,17 @@
     return planWide.map((t, i) => {
       const category = categories.find((c) => c.id === t.categoryId);
       const current = (
-        category?.name === 'หน่วยกิตรวม'
+        category?.isTotal
           ? items
           : items.filter((it) => it.categoryId === t.categoryId)
       ).reduce((sum, it) => sum + Number(it.course.credit || 0), 0);
       return {
         id: t.id,
+        categoryId: t.categoryId,
         label: category?.name ?? '',
         current,
         target: t.targetCredit,
+        isTotal: category?.isTotal ?? false,
         color: CREDIT_COLORS[i % CREDIT_COLORS.length],
       };
     });
@@ -614,11 +591,19 @@
 
   let editingCredits = $state(false);
   let creditDraft = $state<Record<string, number>>({});
+  let nameDraft = $state<Record<string, string>>({});
   let savingCredits = $state(false);
+
+  // Category groups are only freely editable on custom (no-curriculum) plans — a
+  // curriculum-based plan's category set is fixed at creation.
+  const canEditCategories = $derived(!data.detail?.plan.curriculumId);
 
   function openEditCredits() {
     creditDraft = Object.fromEntries(
       creditProgress.map((c) => [c.id, c.target]),
+    );
+    nameDraft = Object.fromEntries(
+      creditProgress.map((c) => [c.categoryId, c.label]),
     );
     editingCredits = true;
   }
@@ -636,21 +621,67 @@
     if (!planId || savingCredits) return;
     savingCredits = true;
     try {
-      await Promise.all(
-        creditProgress
+      await Promise.all([
+        ...creditProgress
           .filter((c) => creditDraft[c.id] !== c.target)
           .map((c) =>
             api.patch(`/study-plans/${planId}/custom-credit-targets/${c.id}`, {
               targetCredit: creditDraft[c.id],
             }),
           ),
-      );
+        ...(canEditCategories
+          ? creditProgress
+              .filter(
+                (c) =>
+                  !c.isTotal && nameDraft[c.categoryId]?.trim() !== c.label,
+              )
+              .map((c) =>
+                api.patch(`/study-plans/${planId}/categories/${c.categoryId}`, {
+                  name: nameDraft[c.categoryId]?.trim(),
+                }),
+              )
+          : []),
+      ]);
       editingCredits = false;
       await invalidateAll();
     } catch {
       showError('ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
       savingCredits = false;
+    }
+  }
+
+  let addingCategory = $state(false);
+  let newCategoryName = $state('');
+  let newCategoryCredit = $state(0);
+
+  async function addCategory() {
+    const planId = data.detail?.plan.id;
+    if (!planId || !newCategoryName.trim() || addingCategory) return;
+    addingCategory = true;
+    try {
+      await api.post(`/study-plans/${planId}/categories`, {
+        name: newCategoryName.trim(),
+        targetCredit: newCategoryCredit,
+      });
+      newCategoryName = '';
+      newCategoryCredit = 0;
+      await invalidateAll();
+    } catch {
+      showError('ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      addingCategory = false;
+    }
+  }
+
+  async function deleteCategory(categoryId: string) {
+    const planId = data.detail?.plan.id;
+    if (!planId) return;
+    try {
+      await api.delete(`/study-plans/${planId}/categories/${categoryId}`);
+      await invalidateAll();
+    } catch {
+      showError('ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
     }
   }
 </script>
@@ -777,9 +808,9 @@
             <div
               class="flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px] text-black"
             >
-              <p class="shrink-0">คณะ{faculty.th}</p>
-              <p class="min-w-0 truncate" title={data.user.department || '-'}>
-                สาขา{data.user.department || '-'}
+              <p class="shrink-0">คณะ{planFaculty.th}</p>
+              <p class="min-w-0 truncate" title={planDepartment}>
+                สาขา{planDepartment}
               </p>
             </div>
             {#if data.detail}
@@ -837,12 +868,14 @@
                       open={term.hasItems || term.semester !== 'SUMMER'}
                       studyProgram={data.detail.plan.studyProgram}
                       semester={term.semester}
-                      onAddCourse={(courseNo, genEdType) =>
+                      categories={data.detail.categories}
+                      onAddCourse={(courseNo, genEdType, categoryId) =>
                         addCourse(
                           studyYear.year,
                           term.semester,
                           courseNo,
                           genEdType,
+                          categoryId,
                         )}
                       onAddFromCart={() =>
                         addFromCart(studyYear.year, term.semester)}
@@ -1043,45 +1076,41 @@
         <p class="text-xs text-gray-400">ยังไม่มีหลักสูตรให้เลือกในคณะนี้</p>
       {/if}
     {:else}
-      <div class="flex w-full flex-col gap-3">
-        <span class="text-sm text-[#353745]">หน่วยกิต</span>
-        <label class="flex items-center justify-between gap-3">
-          <span class="text-sm text-[#353745]">หน่วยกิตรวม</span>
-          <Input
-            type="number"
-            min="0"
-            class="w-24 text-right"
-            bind:value={newCreditTotal}
-          />
-        </label>
-        <label class="flex items-center justify-between gap-3">
-          <span class="text-sm text-[#353745]">วิชาเลือกคณะ</span>
-          <Input
-            type="number"
-            min="0"
-            class="w-24 text-right"
-            bind:value={newCreditElective}
-          />
-        </label>
-        <label class="flex items-center justify-between gap-3">
-          <span class="text-sm text-[#353745]">Gen ed</span>
-          <Input
-            type="number"
-            min="0"
-            class="w-24 text-right"
-            bind:value={newCreditGenEd}
-          />
-        </label>
-        <label class="flex items-center justify-between gap-3">
-          <span class="text-sm text-[#353745]">วิชาเสรี</span>
-          <Input
-            type="number"
-            min="0"
-            class="w-24 text-right"
-            bind:value={newCreditFree}
-          />
-        </label>
-      </div>
+      <label class="flex w-full flex-col gap-2">
+        <span class="text-sm text-[#353745]">คณะ</span>
+        <select
+          bind:value={newCustomFaculty}
+          class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+        >
+          <option value="" disabled>เลือกคณะ</option>
+          {#each Object.keys(FACULTIES) as code (code)}
+            <option value={code}>
+              {FACULTIES[code as FacultyId]?.th ?? code}
+            </option>
+          {/each}
+        </select>
+      </label>
+
+      <label class="flex w-full flex-col gap-2">
+        <span class="text-sm text-[#353745]">สาขา</span>
+        <Input
+          bind:value={newCustomDepartment}
+          placeholder="เช่น วิศวกรรมคอมพิวเตอร์"
+        />
+      </label>
+
+      <label class="flex w-full items-center justify-between gap-3">
+        <span class="text-sm text-[#353745]">หน่วยกิตรวม</span>
+        <Input
+          type="number"
+          min="0"
+          class="w-24 text-right"
+          bind:value={newCreditTotal}
+        />
+      </label>
+      <p class="text-xs text-gray-400">
+        เพิ่มหมวดหน่วยกิตอื่น ๆ ได้ภายหลังจากสร้างแผนแล้ว
+      </p>
     {/if}
 
     <div class="flex w-full gap-3">
@@ -1135,15 +1164,32 @@
         <div class="flex flex-col gap-7">
           {#each creditProgress as item (item.id)}
             {#if editingCredits}
-              <label class="flex items-center justify-between gap-3 text-sm">
-                <span>{item.label}</span>
+              <div class="flex items-center gap-2 text-sm">
+                {#if canEditCategories && !item.isTotal}
+                  <input
+                    bind:value={nameDraft[item.categoryId]}
+                    class="min-w-0 flex-1 rounded border border-neutral-300 px-2 py-1 text-sm"
+                  />
+                {:else}
+                  <span class="flex-1">{item.label}</span>
+                {/if}
                 <input
                   type="number"
                   min="0"
+                  disabled={item.isTotal}
                   bind:value={creditDraft[item.id]}
-                  class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
+                  class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm disabled:bg-neutral-100"
                 />
-              </label>
+                {#if canEditCategories && !item.isTotal}
+                  <button
+                    type="button"
+                    class="text-xs text-red-500 hover:underline"
+                    onclick={() => deleteCategory(item.categoryId)}
+                  >
+                    ลบ
+                  </button>
+                {/if}
+              </div>
             {:else}
               <StudyPlanCreditProgress
                 label={item.label}
@@ -1153,6 +1199,30 @@
               />
             {/if}
           {/each}
+
+          {#if editingCredits && canEditCategories}
+            <div class="flex items-center gap-2 text-sm">
+              <input
+                bind:value={newCategoryName}
+                placeholder="ชื่อหมวดใหม่"
+                class="min-w-0 flex-1 rounded border border-neutral-300 px-2 py-1 text-sm"
+              />
+              <input
+                type="number"
+                min="0"
+                bind:value={newCategoryCredit}
+                class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
+              />
+              <button
+                type="button"
+                disabled={!newCategoryName.trim() || addingCategory}
+                class="text-xs text-[#4A70C6] hover:underline disabled:opacity-50"
+                onclick={addCategory}
+              >
+                + เพิ่มหมวด
+              </button>
+            </div>
+          {/if}
         </div>
 
         <div class="flex gap-7">
@@ -1213,25 +1283,6 @@
     {/if}
     {#if !collapsible || isFavoriteOpen}
       <div transition:slide={{ duration: 250, easing: cubicOut }}>
-        <div class="mb-3 flex items-center gap-2 text-xs text-neutral-500">
-          <span class="shrink-0">เพิ่มวิชาไปยัง</span>
-          <select
-            bind:value={favoriteContextYear}
-            class="flex-1 rounded-lg border border-neutral-200 p-1 text-xs"
-          >
-            {#each years as studyYear (studyYear.year)}
-              <option value={studyYear.year}>ปี {studyYear.year}</option>
-            {/each}
-          </select>
-          <select
-            bind:value={favoriteContextSemester}
-            class="flex-1 rounded-lg border border-neutral-200 p-1 text-xs"
-          >
-            {#each favoriteContextSemesterOptions as semester (semester)}
-              <option value={semester}>{SEMESTER_LABEL[semester]}</option>
-            {/each}
-          </select>
-        </div>
         {#if favoritesLoading}
           <div
             class="flex items-center justify-center gap-2 py-6 text-neutral-400"
@@ -1251,6 +1302,7 @@
               courseName: f.abbrName,
               genEdType: f.genEdType === 'NO' ? undefined : f.genEdType,
             }))}
+            termOptions={favoriteTermOptions}
             onAddCourse={addFavoriteToTerm}
             onRemoveCourse={unfavoriteCourse}
           />

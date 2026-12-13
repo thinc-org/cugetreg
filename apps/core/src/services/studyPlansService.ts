@@ -1,14 +1,17 @@
 import { isUniqueViolation, prisma } from "@/db/clients.js";
-import type { Semester } from "@/generated/prisma/client.js";
+import type { Semester, StudyPlan } from "@/generated/prisma/client.js";
 import type { Prisma } from "@/generated/prisma/client.js";
+import { mapFacultyCode, unmapFacultyCode } from "@/utils/enumMapper.js";
 import { formatDecimal } from "@/utils/utils.js";
 
 import type {
   AddPlanItemBodySchema,
   AddPlanItemsFromCartBodySchema,
+  CreatePlanCategoryBodySchema,
   CreateStudyPlanBodySchema,
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
+  UpdatePlanCategoryBodySchema,
   UpdateStudyPlanBodySchema,
 } from "@cugetreg/zod-schemas/study-plans";
 
@@ -33,6 +36,7 @@ function toPlanItemResponse(
     requirementId: item.requirementId,
     isGraded: item.isGraded,
     expectedGrade: formatDecimal(item.expectedGrade),
+    isWithdrawn: item.isWithdrawn,
     itemOrder: item.itemOrder,
     course: {
       abbrName: item.courseInfo.abbrName,
@@ -41,6 +45,15 @@ function toPlanItemResponse(
       credit: formatDecimal(item.courseInfo.credit),
     },
   };
+}
+
+// Prisma's Faculty enum uses "F01"-style DB codes; the API's own Faculty type drops
+// the "F" prefix (see mapFacultyCode/unmapFacultyCode) — every route that echoes a raw
+// StudyPlan row back to the client needs this conversion.
+function toStudyPlanResponse<T extends { faculty: StudyPlan["faculty"] }>(
+  plan: T,
+) {
+  return { ...plan, faculty: unmapFacultyCode(plan.faculty) };
 }
 
 // Throws if the plan is missing or not the caller's. Works on any already-fetched plan
@@ -71,10 +84,11 @@ async function assertPlanOwner(
 
 export const studyPlansService = {
   listStudyPlans: async (userId: string) => {
-    return prisma.studyPlan.findMany({
+    const plans = await prisma.studyPlan.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
     });
+    return plans.map(toStudyPlanResponse);
   },
 
   // Creates the plan, and when a curriculum is chosen, copies its category list and
@@ -103,6 +117,10 @@ export const studyPlansService = {
           name: data.name,
           studyProgram: data.studyProgram,
           curriculumId: data.curriculumId ?? null,
+          // Curriculum-based plans show the curriculum's own faculty/department instead.
+          faculty:
+            curriculum || !data.faculty ? null : mapFacultyCode(data.faculty),
+          department: curriculum ? null : (data.department ?? null),
         },
       });
 
@@ -164,26 +182,23 @@ export const studyPlansService = {
             }
           }
         }
-      } else if (data.customCategories) {
-        // Custom plans start with no categories at all, so without this a custom
-        // plan could never have a credit target or an item (both require a
-        // categoryId). Targets are plan-wide (no yearOfStudy/semester), matching
-        // how the create-plan form collects them.
-        for (const category of data.customCategories) {
-          const planCategory = await tx.planCategory.create({
-            data: { planId: plan.id, name: category.name },
-          });
-          await tx.customCreditTarget.create({
-            data: {
-              planId: plan.id,
-              categoryId: planCategory.id,
-              targetCredit: category.targetCredit,
-            },
-          });
-        }
+      } else if (data.totalCredit !== undefined) {
+        // Custom plans start with a single "หน่วยกิตรวม" (total credit) category —
+        // immutable (can't be renamed/deleted/retargeted). The student adds any further
+        // category groups themselves afterward via the category endpoints.
+        const totalCategory = await tx.planCategory.create({
+          data: { planId: plan.id, name: "หน่วยกิตรวม", isTotal: true },
+        });
+        await tx.customCreditTarget.create({
+          data: {
+            planId: plan.id,
+            categoryId: totalCategory.id,
+            targetCredit: data.totalCredit,
+          },
+        });
       }
 
-      return plan;
+      return toStudyPlanResponse(plan);
     });
   },
 
@@ -192,6 +207,7 @@ export const studyPlansService = {
       await prisma.studyPlan.findUnique({
         where: { id: planId },
         include: {
+          curriculum: true,
           categories: true,
           customCreditTargets: true,
           items: {
@@ -203,14 +219,29 @@ export const studyPlansService = {
       userId,
     );
 
-    const { categories, customCreditTargets, items, ...planFields } = plan;
+    const {
+      categories,
+      customCreditTargets,
+      items,
+      curriculum,
+      ...planFields
+    } = plan;
 
     return {
-      plan: planFields,
+      // Custom plans store their own faculty/department; curriculum-based plans show
+      // the curriculum's instead (the plan's own columns are never set for those).
+      plan: {
+        ...planFields,
+        faculty: unmapFacultyCode(
+          planFields.faculty ?? curriculum?.faculty ?? null,
+        ),
+        department: planFields.department ?? curriculum?.department ?? null,
+      },
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
         curriculumCategoryId: c.curriculumCategoryId,
+        isTotal: c.isTotal,
       })),
       creditTargets: customCreditTargets.map((t) => ({
         id: t.id,
@@ -230,10 +261,11 @@ export const studyPlansService = {
   ) => {
     return prisma.$transaction(async (tx) => {
       await assertPlanOwner(tx, userId, planId);
-      return tx.studyPlan.update({
+      const plan = await tx.studyPlan.update({
         where: { id: planId },
         data: { name: data.name },
       });
+      return toStudyPlanResponse(plan);
     });
   },
 
@@ -253,10 +285,11 @@ export const studyPlansService = {
   addTerm: async (userId: string, planId: string) => {
     return prisma.$transaction(async (tx) => {
       await assertPlanOwner(tx, userId, planId);
-      return tx.studyPlan.update({
+      const plan = await tx.studyPlan.update({
         where: { id: planId },
         data: { extraTerms: { increment: 1 } },
       });
+      return toStudyPlanResponse(plan);
     });
   },
 
@@ -321,10 +354,11 @@ export const studyPlansService = {
         throw new Error("TERM_NOT_EMPTY");
       }
 
-      return tx.studyPlan.update({
+      const updated = await tx.studyPlan.update({
         where: { id: planId },
         data: { extraTerms: { decrement: 1 } },
       });
+      return toStudyPlanResponse(updated);
     });
   },
 
@@ -381,11 +415,16 @@ export const studyPlansService = {
         throw new Error("COURSE_NOT_FOUND");
       }
 
-      const category = await tx.planCategory.findUnique({
-        where: { id: data.categoryId },
-      });
-      if (!category || category.planId !== planId) {
-        throw new Error("CATEGORY_NOT_FOUND");
+      // Omitted when the student adds a course themselves without labelling it yet.
+      let categoryId: string | null = null;
+      if (data.categoryId) {
+        const category = await tx.planCategory.findUnique({
+          where: { id: data.categoryId },
+        });
+        if (!category || category.planId !== planId) {
+          throw new Error("CATEGORY_NOT_FOUND");
+        }
+        categoryId = category.id;
       }
 
       // Best-effort link to the official requirement, if this plan has a curriculum and
@@ -408,7 +447,7 @@ export const studyPlansService = {
             courseNo: data.courseNo,
             yearOfStudy: data.yearOfStudy,
             semester: data.semester,
-            categoryId: data.categoryId,
+            categoryId,
             requirementId: requirement?.id ?? null,
           },
           include: { courseInfo: true },
@@ -471,11 +510,15 @@ export const studyPlansService = {
     return prisma.$transaction(async (tx) => {
       const plan = await assertPlanOwner(tx, userId, planId);
 
-      const category = await tx.planCategory.findUnique({
-        where: { id: data.categoryId },
-      });
-      if (!category || category.planId !== planId) {
-        throw new Error("CATEGORY_NOT_FOUND");
+      let categoryId: string | null = null;
+      if (data.categoryId) {
+        const category = await tx.planCategory.findUnique({
+          where: { id: data.categoryId },
+        });
+        if (!category || category.planId !== planId) {
+          throw new Error("CATEGORY_NOT_FOUND");
+        }
+        categoryId = category.id;
       }
 
       // Only pull items from carts the caller actually owns, matched by study program.
@@ -492,8 +535,14 @@ export const studyPlansService = {
         include: { courseInfo: true },
       });
 
+      // Scoped to the target term only — the same course can already exist in a
+      // different term of this plan and still be added again here.
       const existingItems = await tx.studyPlanItem.findMany({
-        where: { planId },
+        where: {
+          planId,
+          yearOfStudy: data.yearOfStudy,
+          semester: data.semester,
+        },
         select: { courseNo: true },
       });
       const existingCourseNos = new Set(existingItems.map((i) => i.courseNo));
@@ -528,7 +577,7 @@ export const studyPlansService = {
               courseNo: cartItem.courseNo,
               yearOfStudy: data.yearOfStudy,
               semester: data.semester,
-              categoryId: data.categoryId,
+              categoryId,
               requirementId: requirement?.id ?? null,
             },
             include: { courseInfo: true },
@@ -596,7 +645,9 @@ export const studyPlansService = {
           (sum, i) => sum + Number(i.courseInfo.credit),
           0,
         );
-        const gradedItems = items.filter((i) => i.isGraded);
+        // W (withdrawal) is never GPA-weighted or counted as earned credit, even if
+        // isGraded were somehow also set — isWithdrawn always wins.
+        const gradedItems = items.filter((i) => i.isGraded && !i.isWithdrawn);
         const gradedCredit = gradedItems.reduce(
           (sum, i) => sum + Number(i.courseInfo.credit),
           0,
@@ -618,6 +669,7 @@ export const studyPlansService = {
             credit: formatDecimal(i.courseInfo.credit),
             isGraded: i.isGraded,
             expectedGrade: formatDecimal(i.expectedGrade),
+            isWithdrawn: i.isWithdrawn,
           })),
           termCredit: termCredit.toFixed(1),
           termGpa:
@@ -637,7 +689,7 @@ export const studyPlansService = {
       (sum, i) => sum + Number(i.courseInfo.credit),
       0,
     );
-    const gradedItems = plan.items.filter((i) => i.isGraded);
+    const gradedItems = plan.items.filter((i) => i.isGraded && !i.isWithdrawn);
     const totalGradedCredit = gradedItems.reduce(
       (sum, i) => sum + Number(i.courseInfo.credit),
       0,
@@ -682,7 +734,11 @@ export const studyPlansService = {
           data.items.map((i) =>
             tx.studyPlanItem.update({
               where: { id: i.itemId },
-              data: { isGraded: i.isGraded, expectedGrade: i.expectedGrade },
+              data: {
+                isGraded: i.isGraded,
+                expectedGrade: i.expectedGrade,
+                isWithdrawn: i.isWithdrawn,
+              },
             }),
           ),
         );
@@ -693,5 +749,92 @@ export const studyPlansService = {
         });
       })
       .then((items) => items.map(toPlanItemResponse));
+  },
+
+  // Category groups are only freely editable on custom (no-curriculum) plans — a
+  // curriculum-based plan's category set is fixed at creation.
+  createPlanCategory: async (
+    userId: string,
+    planId: string,
+    data: CreatePlanCategoryBodySchema,
+  ) => {
+    return prisma.$transaction(async (tx) => {
+      const plan = await assertPlanOwner(tx, userId, planId);
+      if (plan.curriculumId) {
+        throw new Error("PLAN_HAS_FIXED_CATEGORIES");
+      }
+      const category = await tx.planCategory.create({
+        data: { planId, name: data.name },
+      });
+      await tx.customCreditTarget.create({
+        data: {
+          planId,
+          categoryId: category.id,
+          targetCredit: data.targetCredit,
+        },
+      });
+      return category;
+    });
+  },
+
+  updatePlanCategory: async (
+    userId: string,
+    planId: string,
+    categoryId: string,
+    data: UpdatePlanCategoryBodySchema,
+  ) => {
+    return prisma.$transaction(async (tx) => {
+      const plan = await assertPlanOwner(tx, userId, planId);
+      if (plan.curriculumId) {
+        throw new Error("PLAN_HAS_FIXED_CATEGORIES");
+      }
+      const category = await tx.planCategory.findUnique({
+        where: { id: categoryId },
+      });
+      if (!category || category.planId !== planId) {
+        throw new Error("CATEGORY_NOT_FOUND");
+      }
+      // The "หน่วยกิตรวม" total group can never be renamed, deleted, or retargeted.
+      if (category.isTotal) {
+        throw new Error("CATEGORY_IS_TOTAL");
+      }
+      if (data.name !== undefined) {
+        await tx.planCategory.update({
+          where: { id: categoryId },
+          data: { name: data.name },
+        });
+      }
+      if (data.targetCredit !== undefined) {
+        await tx.customCreditTarget.updateMany({
+          where: { planId, categoryId },
+          data: { targetCredit: data.targetCredit },
+        });
+      }
+      return tx.planCategory.findUniqueOrThrow({ where: { id: categoryId } });
+    });
+  },
+
+  deletePlanCategory: async (
+    userId: string,
+    planId: string,
+    categoryId: string,
+  ) => {
+    await prisma.$transaction(async (tx) => {
+      const plan = await assertPlanOwner(tx, userId, planId);
+      if (plan.curriculumId) {
+        throw new Error("PLAN_HAS_FIXED_CATEGORIES");
+      }
+      const category = await tx.planCategory.findUnique({
+        where: { id: categoryId },
+      });
+      if (!category || category.planId !== planId) {
+        throw new Error("CATEGORY_NOT_FOUND");
+      }
+      if (category.isTotal) {
+        throw new Error("CATEGORY_IS_TOTAL");
+      }
+      // Items in this category fall back to uncategorized (schema onDelete: SetNull).
+      await tx.planCategory.delete({ where: { id: categoryId } });
+    });
   },
 };

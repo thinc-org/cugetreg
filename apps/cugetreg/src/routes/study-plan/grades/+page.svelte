@@ -27,8 +27,27 @@
     { label: 'D+', value: '1.5' },
     { label: 'D', value: '1' },
     { label: 'F', value: '0' },
+    { label: 'W', value: 'withdrawn' },
   ];
   const UNGRADED = 'ungraded';
+  const WITHDRAWN = 'withdrawn';
+
+  // Chula's own published thresholds for the two honours ranks.
+  function honorsTier(gpax: number | null): string | null {
+    if (gpax === null) return null;
+    if (gpax >= 3.5) return 'เกียรตินิยมอันดับ 1';
+    if (gpax >= 3.25) return 'เกียรตินิยมอันดับ 2';
+    return null;
+  }
+
+  function encouragement(gpax: number | null): string {
+    if (gpax === null) return 'เริ่มกรอกเกรดเพื่อดูความคืบหน้าของคุณได้เลย!';
+    if (gpax >= 3.5) return 'ยอดเยี่ยมมาก! รักษาระดับนี้ไว้นะ 🎉';
+    if (gpax >= 3.25)
+      return 'เก่งมาก ใกล้ถึงเกียรตินิยมอันดับ 1 แล้ว สู้ต่ออีกนิด!';
+    if (gpax >= 2.5) return 'ทำได้ดีนะ พยายามต่อไปเพื่อผลลัพธ์ที่ดียิ่งขึ้น!';
+    return 'สู้ๆ นะ ความพยายามของวันนี้จะส่งผลดีในวันข้างหน้า';
+  }
 
   // Group terms into rows of 2, matching the side-by-side layout in the design.
   const years = $derived.by(() => {
@@ -46,17 +65,23 @@
 
   let saving = $state<string | null>(null);
 
-  function selectValue(isGraded: boolean, expectedGrade: string) {
+  function selectValue(
+    isGraded: boolean,
+    isWithdrawn: boolean,
+    expectedGrade: string,
+  ) {
+    if (isWithdrawn) return WITHDRAWN;
     return isGraded ? String(Number(expectedGrade)) : UNGRADED;
   }
 
   async function updateGrade(itemId: string, raw: string) {
     saving = itemId;
-    const isGraded = raw !== UNGRADED;
+    const isWithdrawn = raw === WITHDRAWN;
+    const isGraded = !isWithdrawn && raw !== UNGRADED;
     const expectedGrade = isGraded ? Number(raw) : 0;
     try {
       await api.patch(`/study-plans/${data.planId}/grades`, {
-        items: [{ itemId, isGraded, expectedGrade }],
+        items: [{ itemId, isGraded, expectedGrade, isWithdrawn }],
       });
       await invalidateAll();
     } catch {
@@ -120,7 +145,11 @@
                         <select
                           bind:value={
                             () =>
-                              selectValue(item.isGraded, item.expectedGrade),
+                              selectValue(
+                                item.isGraded,
+                                item.isWithdrawn,
+                                item.expectedGrade,
+                              ),
                             (v) => updateGrade(item.id, v)
                           }
                           disabled={saving === item.id}
@@ -157,6 +186,16 @@
     </p>
     <p class="text-sm text-gray-500">
       หน่วยกิตรวม {data.grades.totalCredit}
+    </p>
+    {#if honorsTier(data.grades.gpax)}
+      <p
+        class="mt-1 rounded-full bg-amber-100 px-4 py-1 text-sm font-medium text-amber-700"
+      >
+        🏅 {honorsTier(data.grades.gpax)}
+      </p>
+    {/if}
+    <p class="mt-2 text-sm text-gray-500">
+      {encouragement(data.grades.gpax)}
     </p>
   </div>
 </div>

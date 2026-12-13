@@ -39,7 +39,12 @@
     open?: boolean;
     studyProgram: StudyProgram;
     semester: Semester;
-    onAddCourse: (courseNo: string, genEdType: GenEdType) => void;
+    categories?: { id: string; name: string }[];
+    onAddCourse: (
+      courseNo: string,
+      genEdType: GenEdType,
+      categoryId?: string,
+    ) => void;
     onAddFromCart: () => void;
     onRemoveCourse?: (id: string) => void;
     class?: string;
@@ -54,6 +59,7 @@
     open = $bindable(true),
     studyProgram,
     semester,
+    categories = [],
     onAddCourse,
     onAddFromCart,
     onRemoveCourse,
@@ -107,6 +113,7 @@
       <StudyPlanSelectCoursePopover
         {studyProgram}
         {semester}
+        {categories}
         onSelectCourse={onAddCourse}
         onAddFromMainTimetable={onAddFromCart}
       />

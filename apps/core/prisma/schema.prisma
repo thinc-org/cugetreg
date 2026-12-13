@@ -239,6 +239,11 @@ model StudyPlan {
   curriculumId String?     @map("curriculum_id")
   curriculum   Curriculum? @relation(fields: [curriculumId], references: [id])
 
+  // Only set (and shown) for custom (no-curriculum) plans — curriculum-based plans
+  // show the curriculum's own faculty/department instead.
+  faculty    Faculty?
+  department String?
+
   isDefault Boolean @default(false) @map("is_default")
 
   // Regular terms (FIRST/SECOND) visible beyond the base 4 years / 8 terms. Starts at 0;
@@ -265,6 +270,10 @@ model PlanCategory {
   curriculumCategoryId String?             @map("curriculum_category_id")
   curriculumCategory   CurriculumCategory? @relation(fields: [curriculumCategoryId], references: [id], onDelete: SetNull)
 
+  // The "หน่วยกิตรวม" (total credit) category created with a custom plan — can never be
+  // renamed, deleted, or have its target credit edited once set.
+  isTotal Boolean @default(false) @map("is_total")
+
   items         StudyPlanItem[]
   creditTargets CustomCreditTarget[]
 
@@ -283,21 +292,25 @@ model StudyPlanItem {
   courseNo   String     @map("course_no")
   courseInfo CourseInfo @relation(fields: [courseNo], references: [courseNo])
 
-  categoryId String       @map("category_id")
-  category   PlanCategory @relation(fields: [categoryId], references: [id])
+  // Null when the student added this course themselves without picking a category yet.
+  categoryId String?       @map("category_id")
+  category   PlanCategory? @relation(fields: [categoryId], references: [id])
 
   requirementId String?               @map("requirement_id")
   requirement   CurriculumRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
 
   isGraded      Boolean @default(false) @map("is_graded")
   expectedGrade Decimal @default(0) @map("expected_grade")
+  // W (withdrawal) — distinct from isGraded; excluded from both credit and GPA sums.
+  isWithdrawn   Boolean @default(false) @map("is_withdrawn")
 
   itemOrder String @default("0|hzzzzz:") @map("item_order")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@unique([planId, courseNo])
+  // The same course can be retaken in a different term, just not twice in the same one.
+  @@unique([planId, courseNo, yearOfStudy, semester])
   @@map("study_plan_item")
 }
 

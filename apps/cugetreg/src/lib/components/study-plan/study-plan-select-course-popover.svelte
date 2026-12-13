@@ -24,20 +24,28 @@
   interface StudyPlanSelectCoursePopoverProps {
     studyProgram: StudyProgram;
     semester: Semester;
+    categories?: { id: string; name: string }[];
     open?: boolean;
     onTriggerClick?: () => void;
-    onSelectCourse: (courseNo: string, genEdType: GenEdType) => void;
+    onSelectCourse: (
+      courseNo: string,
+      genEdType: GenEdType,
+      categoryId?: string,
+    ) => void;
     onAddFromMainTimetable?: () => void;
   }
 
   let {
     studyProgram,
     semester,
+    categories = [],
     open = $bindable(false),
     onTriggerClick,
     onSelectCourse,
     onAddFromMainTimetable,
   }: StudyPlanSelectCoursePopoverProps = $props();
+
+  let selectedCategoryId = $state('');
 
   let filter = $state<Filter>('all');
   let query = $state('');
@@ -157,6 +165,21 @@
         <span>วิชาที่เลือกอาจไม่เปิดสอนในภาคการศึกษาที่คุณต้องการ</span>
       </div>
 
+      {#if categories.length > 0}
+        <label class="flex items-center gap-2 text-[12px] text-neutral-500">
+          <span class="shrink-0">หมวดวิชา</span>
+          <select
+            bind:value={selectedCategoryId}
+            class="flex-1 rounded-lg border border-neutral-200 p-1 text-[12px]"
+          >
+            <option value="">ไม่ระบุหมวด</option>
+            {#each categories as c (c.id)}
+              <option value={c.id}>{c.name}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+
       <div class="flex items-center gap-2">
         {#each filters as item (item.value)}
           <button
@@ -198,7 +221,11 @@
               type="button"
               class="flex w-full shrink-0 flex-col rounded-[16px] border-2 border-[#4A70C6] px-5 py-4 text-left hover:bg-blue-50"
               onclick={() =>
-                onSelectCourse(course.course.courseNo, course.course.genEdType)}
+                onSelectCourse(
+                  course.course.courseNo,
+                  course.course.genEdType,
+                  selectedCategoryId || undefined,
+                )}
             >
               <span class="text-[14px] leading-5">
                 {course.course.courseNo}

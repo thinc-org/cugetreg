@@ -1,9 +1,11 @@
 <script lang="ts">
   import { Plus, Trash2 } from '@lucide/svelte';
+  import { Popover } from 'bits-ui';
 
   import type { Type as GenedType } from '@cugetreg/ui/atoms/gened-chip';
   import { GenedChip } from '@cugetreg/ui/atoms/gened-chip';
   import { cn } from '@cugetreg/utils';
+  import type { Semester } from '@cugetreg/zod-schemas';
 
   interface FavoriteCourse {
     id: string;
@@ -12,32 +14,109 @@
     genEdType?: GenedType;
   }
 
+  interface TermOption {
+    year: number;
+    semesters: Semester[];
+  }
+
   interface StudyPlanFavoriteCourseListProps {
     courses: FavoriteCourse[];
+    termOptions: TermOption[];
     class?: string;
-    onAddCourse?: (id: string) => void;
+    onAddCourse?: (id: string, year: number, semester: Semester) => void;
     onRemoveCourse?: (id: string) => void;
   }
 
   let {
     courses,
+    termOptions,
     class: className = '',
     onAddCourse,
     onRemoveCourse,
   }: StudyPlanFavoriteCourseListProps = $props();
+
+  const SEMESTER_LABEL: Record<Semester, string> = {
+    FIRST: 'เทอม 1',
+    SECOND: 'เทอม 2',
+    SUMMER: 'ภาคฤดูร้อน',
+  };
+
+  // Press "+" first, then pick which term to add into — one popover shared
+  // across rows, keyed by which course it's currently open for.
+  let openId = $state<string | null>(null);
+  let pickYear = $state(1);
+  let pickSemester = $state<Semester>('FIRST');
+
+  const semesterOptionsForYear = $derived(
+    termOptions.find((t) => t.year === pickYear)?.semesters ?? [],
+  );
+  $effect(() => {
+    if (!semesterOptionsForYear.includes(pickSemester)) {
+      pickSemester = semesterOptionsForYear[0] ?? 'FIRST';
+    }
+  });
+
+  function openPicker(id: string) {
+    pickYear = termOptions[0]?.year ?? 1;
+    openId = id;
+  }
+
+  function confirmAdd() {
+    if (!openId) return;
+    onAddCourse?.(openId, pickYear, pickSemester);
+    openId = null;
+  }
 </script>
 
 <div class={cn('flex flex-col', className)}>
   {#each courses as course (course.id)}
     <div class="flex items-center gap-3 py-3">
-      <button
-        type="button"
-        class="text-primary flex shrink-0 items-center justify-center p-1"
-        aria-label="เพิ่มรายวิชา"
-        onclick={() => onAddCourse?.(course.id)}
+      <Popover.Root
+        open={openId === course.id}
+        onOpenChange={(v) => {
+          if (!v) openId = null;
+        }}
       >
-        <Plus size={22} strokeWidth={2.5} />
-      </button>
+        <Popover.Trigger
+          class="text-primary flex shrink-0 items-center justify-center p-1"
+          aria-label="เพิ่มรายวิชา"
+          onclick={() => openPicker(course.id)}
+        >
+          <Plus size={22} strokeWidth={2.5} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            side="right"
+            sideOffset={8}
+            class="z-50 flex w-56 flex-col gap-2 rounded-[12px] border border-neutral-300 bg-white p-3 text-xs shadow-lg"
+          >
+            <span class="font-medium text-[#353745]">เพิ่มไปยังเทอม</span>
+            <select
+              bind:value={pickYear}
+              class="rounded-lg border border-neutral-200 p-1"
+            >
+              {#each termOptions as t (t.year)}
+                <option value={t.year}>ปี {t.year}</option>
+              {/each}
+            </select>
+            <select
+              bind:value={pickSemester}
+              class="rounded-lg border border-neutral-200 p-1"
+            >
+              {#each semesterOptionsForYear as s (s)}
+                <option value={s}>{SEMESTER_LABEL[s]}</option>
+              {/each}
+            </select>
+            <button
+              type="button"
+              class="mt-1 rounded-lg bg-[#4A70C6] py-1.5 text-white"
+              onclick={confirmAdd}
+            >
+              ยืนยัน
+            </button>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
 
       <div class="flex min-w-0 flex-1 flex-col">
         <div class="flex items-center gap-2">

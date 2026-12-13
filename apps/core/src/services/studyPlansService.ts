@@ -248,6 +248,36 @@ export const studyPlansService = {
     });
   },
 
+  // Removes exactly the term addTerm would have added last — extraTerms counts FIRST
+  // then SECOND for each year past the base 4 (year 5 FIRST=1, SECOND=2, year 6
+  // FIRST=3, ...), so the current extraTerms value maps back to one (year, semester)
+  // slot. Refuses to remove it while it still holds any courses, so the frontend's
+  // "peel from the end" button can never silently orphan items.
+  removeTerm: async (userId: string, planId: string) => {
+    return prisma.$transaction(async (tx) => {
+      const plan = await assertPlanOwner(tx, userId, planId);
+      if (plan.extraTerms <= 0) {
+        throw new Error("NO_EXTRA_TERM");
+      }
+
+      const extraYearIndex = Math.ceil(plan.extraTerms / 2);
+      const yearOfStudy = 4 + extraYearIndex;
+      const semester: Semester = plan.extraTerms % 2 === 1 ? "FIRST" : "SECOND";
+
+      const itemInTerm = await tx.studyPlanItem.findFirst({
+        where: { planId, yearOfStudy, semester },
+      });
+      if (itemInTerm) {
+        throw new Error("TERM_NOT_EMPTY");
+      }
+
+      return tx.studyPlan.update({
+        where: { id: planId },
+        data: { extraTerms: { decrement: 1 } },
+      });
+    });
+  },
+
   // Marks this plan as the user's main plan — mirrors Cart's pin/isDefault pattern.
   setDefaultStudyPlan: async (userId: string, planId: string) => {
     await prisma.$transaction(async (tx) => {

@@ -10,6 +10,7 @@ import {
   listStudyPlansRoute,
   pinStudyPlanRoute,
   removePlanItemRoute,
+  removeStudyPlanTermRoute,
   updateCustomCreditTargetRoute,
   updateGradesRoute,
   updateStudyPlanRoute,
@@ -125,6 +126,32 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.5c Remove the most recently added extra term
+  .openapi(removeStudyPlanTermRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      const plan = await studyPlansService.removeTerm(userId, planId);
+      return c.json({ data: plan }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (err.message === "NO_EXTRA_TERM") {
+          return c.json({ error: "NO_EXTRA_TERM" }, 400);
+        }
+        if (err.message === "TERM_NOT_EMPTY") {
+          return c.json({ error: "TERM_NOT_EMPTY" }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);

@@ -2,7 +2,7 @@
   import { api } from '$lib/api';
   import { ALLOWED_ACADEMIC_YEAR } from '$lib/semesterOptions';
 
-  import { Plus, Search, X } from '@lucide/svelte';
+  import { Plus, Search, TriangleAlert, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
 
   import { cn } from '@cugetreg/utils';
@@ -110,6 +110,13 @@
         >
           <X size={24} strokeWidth={1.5} />
         </Popover.Close>
+      </div>
+
+      <div
+        class="flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
+      >
+        <TriangleAlert size={16} class="mt-0.5 shrink-0" />
+        <span>วิชาที่เลือกอาจไม่เปิดสอนในภาคการศึกษาที่คุณต้องการ</span>
       </div>
 
       <div class="flex items-center gap-2">

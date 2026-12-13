@@ -144,6 +144,29 @@ export const addStudyPlanTermRoute = createRoute({
   security: [{ Bearer: [] }],
 });
 
+// 4.5c Remove the single most-recently-added extra term (mirrors 4.5b; can only
+// peel terms off the end, one at a time)
+export const removeStudyPlanTermRoute = createRoute({
+  method: "delete",
+  path: "/{planId}/terms",
+  summary: "4.5c Remove the most recently added extra term",
+  request: { params: planIdParam },
+  responses: {
+    200: {
+      content: {
+        "application/json": { schema: SingleStudyPlanResponseSchema },
+      },
+      description: "Removed",
+    },
+    400: errorRes("NO_EXTRA_TERM"),
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    409: errorRes("TERM_NOT_EMPTY"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
 // 4.6 Edit a custom credit target
 export const updateCustomCreditTargetRoute = createRoute({
   method: "patch",

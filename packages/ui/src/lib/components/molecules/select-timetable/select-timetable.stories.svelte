@@ -12,3 +12,5 @@
 </script>
 
 <Story name="Default" />
+
+<Story name="Logged Out" args={{ onLoginClick: () => {} }} />

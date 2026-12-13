@@ -8,6 +8,32 @@
 @source "../../../../../packages/ui/src/**/*.{svelte,js,ts,jsx,tsx}";
 @source "../../../../../packages/utils/**/*.{js,ts}";
 
+@layer utilities {
+    .dark .course-page .text-on-surface,
+    .dark .course-page .text-section-foreground {
+        @apply text-neutral-900;
+    }
+
+    .dark .course-page .text-on-surface-var,
+    .dark .course-page .text-section-muted {
+        @apply text-neutral-500;
+    }
+
+    .dark .course-page .bg-surface-bright {
+        @apply bg-surface;
+    }
+
+    .dark .course-page .border-surface-container-low,
+    .dark .course-page .border-section-border,
+    .dark .course-page .border-section-header-border {
+        @apply border-neutral-100;
+    }
+
+    .dark .course-page .text-on-primary-low {
+        @apply text-primary;
+    }
+}
+
 @font-face {
     font-family: 'FC Orbit';
     src: url('/fonts/FCOrbit-Bold.woff2') format('woff2');

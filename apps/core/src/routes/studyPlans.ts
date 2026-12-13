@@ -4,6 +4,7 @@ import {
   addPlanItemsFromCartRoute,
   addStudyPlanTermRoute,
   createStudyPlanRoute,
+  deleteStudyPlanRoute,
   getStudyPlanDetailRoute,
   getStudyPlanGradesRoute,
   listCartCandidatesRoute,
@@ -79,6 +80,26 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         body,
       );
       return c.json({ data: plan }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.4b Delete
+  .openapi(deleteStudyPlanRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      await studyPlansService.deleteStudyPlan(userId, planId);
+      return c.body(null, 204);
     } catch (err) {
       if (err instanceof Error) {
         if (err.message === "PLAN_NOT_FOUND") {

@@ -118,10 +118,13 @@
                       <td class="px-2 py-1">{item.credit}</td>
                       <td class="px-6 py-1">
                         <select
-                          value={selectValue(item.isGraded, item.expectedGrade)}
+                          bind:value={
+                            () =>
+                              selectValue(item.isGraded, item.expectedGrade),
+                            (v) => updateGrade(item.id, v)
+                          }
                           disabled={saving === item.id}
-                          onchange={(e) =>
-                            updateGrade(item.id, e.currentTarget.value)}
+                          autocomplete="off"
                           class="rounded border border-neutral-300 px-1 py-0.5 text-sm"
                         >
                           <option value={UNGRADED}>-</option>

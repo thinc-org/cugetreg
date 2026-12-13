@@ -8,9 +8,22 @@
 		onCancel?: () => void;
 		onConfirm?: () => void;
 		variant?: 'overlay' | 'card';
+		// Overrides so other "delete this named thing" flows (e.g. study plans)
+		// can reuse this dialog without saying "schedule".
+		title?: string;
+		question?: string;
+		confirmLabel?: string;
 	}
 
-	let { scheduleName, onCancel, onConfirm, variant = 'overlay' }: Props = $props();
+	let {
+		scheduleName,
+		onCancel,
+		onConfirm,
+		variant = 'overlay',
+		title,
+		question,
+		confirmLabel
+	}: Props = $props();
 
 	const t = useTranslations(
 		defineMessages({
@@ -58,15 +71,17 @@
 		aria-labelledby="delete-title"
 		aria-describedby="delete-description"
 	>
-		<h2 id="delete-title" class="text-h2 text-on-surface font-bold">{t('title')}</h2>
+		<h2 id="delete-title" class="text-h2 text-on-surface font-bold">{title ?? t('title')}</h2>
 		<p id="delete-description" class="text-body2 text-on-surface/70 mt-4 font-medium">
-			{t('question')}<br />
+			{question ?? t('question')}<br />
 			'{displayName}'<br />
 			{t('confirmSuffix')}
 		</p>
 		<div class="mt-8 flex items-center justify-center gap-4">
 			<Button color="neutral" class="h-9 w-32" onclick={handleCancel}>{t('cancel')}</Button>
-			<Button color="error" class="h-9 w-32" onclick={handleConfirm}>{t('delete')}</Button>
+			<Button color="error" class="h-9 w-32" onclick={handleConfirm}
+				>{confirmLabel ?? t('delete')}</Button
+			>
 		</div>
 	</div>
 </div>

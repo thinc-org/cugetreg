@@ -109,6 +109,21 @@ export const updateStudyPlanRoute = createRoute({
   security: [{ Bearer: [] }],
 });
 
+// 4.4b Delete a study plan
+export const deleteStudyPlanRoute = createRoute({
+  method: "delete",
+  path: "/{planId}",
+  summary: "4.4b Delete a study plan",
+  request: { params: planIdParam },
+  responses: {
+    204: { description: "Deleted" },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
 // 4.5 Set as main plan
 export const pinStudyPlanRoute = createRoute({
   method: "patch",

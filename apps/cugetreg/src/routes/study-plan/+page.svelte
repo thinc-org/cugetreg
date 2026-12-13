@@ -23,9 +23,12 @@
 
   import { Button } from '@cugetreg/ui/atoms/button';
   import { Input } from '@cugetreg/ui/atoms/input';
+  import { Modal } from '@cugetreg/ui/atoms/modal';
   import { useLocale } from '@cugetreg/ui/i18n';
+  import { ConfirmDeleteSchedule } from '@cugetreg/ui/molecules/confirm-delete-schedule';
   import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
   import { ErrorDialog } from '@cugetreg/ui/molecules/error-dialog';
+  import { RenameSchedule } from '@cugetreg/ui/organisms/rename-schedule';
   import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
   import {
     FACULTIES,
@@ -212,6 +215,43 @@
   function switchPlan(id: string) {
     if (id === data.detail?.plan.id) return;
     void goto(`?planId=${id}`, { invalidateAll: true });
+  }
+
+  let showRenamePlanModal = $state(false);
+  let showDeletePlanModal = $state(false);
+  let renamingPlan = $state(false);
+  let deletingPlan = $state(false);
+
+  async function renamePlan(name: string) {
+    const planId = data.detail?.plan.id;
+    if (!planId || renamingPlan) return;
+    renamingPlan = true;
+    try {
+      await api.patch(`/study-plans/${planId}`, { name });
+      showRenamePlanModal = false;
+      await invalidateAll();
+    } catch {
+      showError('ไม่สามารถแก้ไขชื่อแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      renamingPlan = false;
+    }
+  }
+
+  async function deletePlan() {
+    const planId = data.detail?.plan.id;
+    if (!planId || deletingPlan) return;
+    deletingPlan = true;
+    try {
+      await api.delete(`/study-plans/${planId}`);
+      showDeletePlanModal = false;
+      // The deleted plan's id is no longer valid — drop ?planId so the
+      // server picks the next default/first plan (or the empty state).
+      await goto('/study-plan', { invalidateAll: true });
+    } catch {
+      showError('ไม่สามารถลบแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      deletingPlan = false;
+    }
   }
 
   let creating = $state(false);
@@ -621,21 +661,24 @@
             </span>
             <div class="flex gap-2">
               <select
-                bind:value={favoriteContextYear}
+                value={data.detail?.plan.id ?? ''}
+                onchange={(e) => switchPlan(e.currentTarget.value)}
                 class="flex-1 rounded-xl border border-neutral-200 p-2 text-sm"
               >
-                {#each years as studyYear (studyYear.year)}
-                  <option value={studyYear.year}>ปี {studyYear.year}</option>
+                {#each data.plans as p (p.id)}
+                  <option value={p.id}>{p.name}</option>
                 {/each}
               </select>
-              <select
-                bind:value={favoriteContextSemester}
-                class="flex-1 rounded-xl border border-neutral-200 p-2 text-sm"
-              >
-                {#each TERMS as semester (semester)}
-                  <option value={semester}>{SEMESTER_LABEL[semester]}</option>
-                {/each}
-              </select>
+              {#if data.detail}
+                <span
+                  class="flex items-center rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-600"
+                >
+                  {studyProgramMapper(
+                    data.detail.plan.studyProgram,
+                    locale.current,
+                  )}
+                </span>
+              {/if}
             </div>
           </div>
           <div
@@ -698,6 +741,8 @@
                     name: p.name,
                   }))}
                   onAddSchedule={openCreate}
+                  onRename={() => (showRenamePlanModal = true)}
+                  onDelete={() => (showDeletePlanModal = true)}
                 />
               </div>
             {/if}
@@ -705,7 +750,7 @@
         </div>
 
         {#if creating && data.plans.length === 0}
-          {@render CreatePlanForm()}
+          {@render CreatePlanForm(true)}
         {:else if !data.detail}
           <div
             class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
@@ -795,25 +840,64 @@
         aria-modal="true"
         tabindex="-1"
       >
-        {@render CreatePlanForm()}
+        {@render CreatePlanForm(false)}
       </div>
     </div>
   {/if}
 
   <ErrorDialog bind:open={errorDialogOpen} message={errorMessage} />
+
+  <Modal
+    exitOnEsc
+    exitOnBackgroundClick
+    centered
+    dim
+    bind:show={showRenamePlanModal}
+  >
+    <RenameSchedule
+      initialName={data.detail?.plan.name ?? ''}
+      onCancel={() => (showRenamePlanModal = false)}
+      onConfirm={renamePlan}
+    />
+  </Modal>
+
+  <Modal
+    exitOnEsc
+    exitOnBackgroundClick
+    centered
+    dim
+    bind:show={showDeletePlanModal}
+  >
+    <ConfirmDeleteSchedule
+      scheduleName={data.detail?.plan.name}
+      title="ลบแผนการเรียน"
+      question="คุณต้องการลบแผนการเรียน"
+      confirmLabel="ลบแผน"
+      onCancel={() => (showDeletePlanModal = false)}
+      onConfirm={deletePlan}
+    />
+  </Modal>
 </div>
 
-{#snippet CreatePlanForm()}
-  <div class="mx-auto flex w-full max-w-md flex-col items-center gap-6 py-10">
-    <BookMarked size={48} class="text-[#4A70C6]" />
-    <div class="text-center">
-      <h2 class="text-xl font-bold text-black">วางแผนการเรียนในแบบของคุณ</h2>
-      <p class="mt-1 text-sm text-gray-500">
-        จัดตารางวิชาที่อยากเรียนล่วงหน้าได้ตลอดหลักสูตร
-        ติดตามความคืบหน้าของหน่วยกิต พร้อมคำนวณเกรดเพื่อวางแผนไปสู่
-        เป้าหมายการเรียนของคุณ
-      </p>
-    </div>
+{#snippet CreatePlanForm(fullPage: boolean)}
+  <div
+    class="mx-auto flex w-full max-w-md flex-col items-center gap-6 {fullPage
+      ? 'py-10'
+      : ''}"
+  >
+    {#if fullPage}
+      <BookMarked size={48} class="text-[#4A70C6]" />
+      <div class="text-center">
+        <h2 class="text-xl font-bold text-black">วางแผนการเรียนในแบบของคุณ</h2>
+        <p class="mt-1 text-sm text-gray-500">
+          จัดตารางวิชาที่อยากเรียนล่วงหน้าได้ตลอดหลักสูตร
+          ติดตามความคืบหน้าของหน่วยกิต พร้อมคำนวณเกรดเพื่อวางแผนไปสู่
+          เป้าหมายการเรียนของคุณ
+        </p>
+      </div>
+    {:else}
+      <h2 class="self-start text-xl font-bold text-black">สร้างแผนการเรียน</h2>
+    {/if}
 
     <label class="flex w-full flex-col gap-2">
       <span class="text-sm text-[#353745]">ชื่อแผนการเรียน</span>
@@ -1075,6 +1159,25 @@
     {/if}
     {#if !collapsible || isFavoriteOpen}
       <div transition:slide={{ duration: 250, easing: cubicOut }}>
+        <div class="mb-3 flex items-center gap-2 text-xs text-neutral-500">
+          <span class="shrink-0">เพิ่มวิชาไปยัง</span>
+          <select
+            bind:value={favoriteContextYear}
+            class="flex-1 rounded-lg border border-neutral-200 p-1 text-xs"
+          >
+            {#each years as studyYear (studyYear.year)}
+              <option value={studyYear.year}>ปี {studyYear.year}</option>
+            {/each}
+          </select>
+          <select
+            bind:value={favoriteContextSemester}
+            class="flex-1 rounded-lg border border-neutral-200 p-1 text-xs"
+          >
+            {#each TERMS as semester (semester)}
+              <option value={semester}>{SEMESTER_LABEL[semester]}</option>
+            {/each}
+          </select>
+        </div>
         {#if favoritesLoading}
           <div
             class="flex items-center justify-center gap-2 py-6 text-neutral-400"

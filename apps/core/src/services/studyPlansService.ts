@@ -236,6 +236,16 @@ export const studyPlansService = {
     });
   },
 
+  // Categories, items and credit targets all cascade on the plan's id (schema
+  // onDelete: Cascade), so deleting the plan row is enough to clean up
+  // everything it owns.
+  deleteStudyPlan: async (userId: string, planId: string) => {
+    await prisma.$transaction(async (tx) => {
+      await assertPlanOwner(tx, userId, planId);
+      await tx.studyPlan.delete({ where: { id: planId } });
+    });
+  },
+
   // Reveals one more regular term past the base 4 years / 8 terms (e.g. a student who
   // needs a 9th term). Purely a display-range counter — it does not create any items.
   addTerm: async (userId: string, planId: string) => {

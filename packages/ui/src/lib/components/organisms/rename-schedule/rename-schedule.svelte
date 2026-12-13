@@ -40,7 +40,7 @@
 	let nameDraft = $state(untrack(() => initialName));
 </script>
 
-<div class="bg-surface w-[300px] rounded-lg border border-neutral-200 p-5">
+<div class="bg-surface w-[300px] rounded-2xl border border-neutral-200 p-5">
 	<span class="text-xl font-bold">{t('heading')}</span>
 	<div class="my-5">
 		<Input bind:value={nameDraft} maxLength={LENGTH_CAP} />

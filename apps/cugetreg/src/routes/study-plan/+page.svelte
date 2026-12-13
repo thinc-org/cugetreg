@@ -6,6 +6,7 @@
   import StudyPlanFavoriteCourseList from '$lib/components/study-plan/study-plan-favorite-course-list.svelte';
   import StudyPlanTerm from '$lib/components/study-plan/study-plan-term.svelte';
   import { studyProgramMapper } from '$lib/mapper';
+  import { ALLOWED_ACADEMIC_YEAR } from '$lib/semesterOptions';
 
   import {
     BookMarked,
@@ -78,17 +79,12 @@
     return CARD_COLORS[h % CARD_COLORS.length];
   }
 
-  // shortcut: the plan has no stored "which academic year is ปี 1" field, so
-  // this infers it from when the plan was created (converted to Buddhist Era).
-  // Upgrade to a real stored start-year if students ever create a plan well
-  // before or after their actual year 1.
-  const planStartYear = $derived(
-    data.detail
-      ? new Date(data.detail.plan.createdAt).getFullYear() + 543
-      : null,
-  );
+  // The first 2 digits of a Chula student id are the (2-digit Buddhist Era)
+  // year they enrolled — e.g. "64xxxxxxxx" started year 1 in 2564 — so ปี 1's
+  // academic year comes straight from that, not an inferred/stored value.
+  const planStartYear = $derived(2500 + Number(data.user.username.slice(0, 2)));
   function academicYearForYear(year: number) {
-    return planStartYear !== null ? planStartYear + (year - 1) : null;
+    return planStartYear + (year - 1);
   }
 
   // Always render the full 4-year grid so empty terms still show their
@@ -431,6 +427,9 @@
   }
 
   // --- which (year, semester) favourited courses get added to -----------------
+  // favoriteContextYear/Semester only pick which (plan-year, plan-semester)
+  // slot a favourited course gets ADDED to — favourites themselves are one
+  // pool, not split by term.
   let favoriteContextYear = $state(1);
   let favoriteContextSemester = $state<Semester>('FIRST');
 
@@ -443,33 +442,43 @@
   let favorites = $state<FavoriteApiCourse[]>([]);
   let favoritesLoading = $state(false);
 
+  // shortcut: GET /courses/favorite requires a single (academicYear, semester)
+  // to match against course offerings — there's no "any term" mode — so this
+  // pools the user's favourites by querying every real semester for the
+  // latest catalog year and merging. Upgrade to a true any-term list if the
+  // backend grows one.
   async function loadFavorites() {
-    const academicYear = academicYearForYear(favoriteContextYear);
     const studyProgram = data.detail?.plan.studyProgram;
-    if (academicYear === null || !studyProgram) {
+    if (!studyProgram) {
       favorites = [];
       return;
     }
+    const academicYear =
+      ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
     favoritesLoading = true;
     try {
-      const res = await api.get('/courses/favorite', {
-        params: {
-          academicYear,
-          semester: favoriteContextSemester,
-          studyProgram,
-        },
+      const results = await Promise.all(
+        TERMS.map((semester) =>
+          api
+            .get('/courses/favorite', {
+              params: { academicYear, semester, studyProgram },
+            })
+            .then((res) => res.data.courses as FavoriteApiCourse[])
+            .catch(() => [] as FavoriteApiCourse[]),
+        ),
+      );
+      const seenCourseNos: string[] = [];
+      favorites = results.flat().filter((c) => {
+        if (seenCourseNos.includes(c.courseNo)) return false;
+        seenCourseNos.push(c.courseNo);
+        return true;
       });
-      favorites = res.data.courses;
-    } catch {
-      favorites = [];
     } finally {
       favoritesLoading = false;
     }
   }
 
   $effect(() => {
-    void favoriteContextYear;
-    void favoriteContextSemester;
     void data.detail?.plan.id;
     void loadFavorites();
   });
@@ -768,10 +777,9 @@
             {#each years as studyYear (studyYear.year)}
               <section class="flex flex-col gap-4">
                 <h2 class="text-2xl font-bold text-black">
-                  ปี {studyYear.year}
-                  {#if academicYearForYear(studyYear.year) !== null}
-                    ปีการศึกษา {academicYearForYear(studyYear.year)}
-                  {/if}
+                  ปี {studyYear.year} ปีการศึกษา {academicYearForYear(
+                    studyYear.year,
+                  )}
                 </h2>
                 <div class="flex flex-col gap-6">
                   {#each studyYear.terms as term (term.TermName)}

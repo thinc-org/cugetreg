@@ -93,7 +93,10 @@
 </script>
 
 <div class={cn('flex space-x-2', className)}>
-	<select class="rounded-xl border border-neutral-200 p-2 lg:mx-1" bind:value={currentScheduleId}>
+	<select
+		class="w-40 max-w-[200px] truncate rounded-xl border border-neutral-200 p-2 lg:mx-1"
+		bind:value={currentScheduleId}
+	>
 		{#each schedules as schedule (schedule.id)}
 			<option value={schedule.id}>{schedule.name}</option>
 		{/each}

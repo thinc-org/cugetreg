@@ -12,6 +12,7 @@ import type {
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
   UpdatePlanCategoryBodySchema,
+  UpdatePlanItemCategoryBodySchema,
   UpdateStudyPlanBodySchema,
 } from "@cugetreg/zod-schemas/study-plans";
 
@@ -620,6 +621,39 @@ export const studyPlansService = {
     });
   },
 
+  // Labelling happens after the course is already in the plan, not at add-time —
+  // any item (curriculum-required or student-added) can be relabelled or cleared.
+  updatePlanItemCategory: async (
+    userId: string,
+    planId: string,
+    itemId: string,
+    data: UpdatePlanItemCategoryBodySchema,
+  ) => {
+    return prisma.$transaction(async (tx) => {
+      await assertPlanOwner(tx, userId, planId);
+      const item = await tx.studyPlanItem.findUnique({ where: { id: itemId } });
+      if (!item || item.planId !== planId) {
+        throw new Error("ITEM_NOT_FOUND");
+      }
+
+      if (data.categoryId) {
+        const category = await tx.planCategory.findUnique({
+          where: { id: data.categoryId },
+        });
+        if (!category || category.planId !== planId) {
+          throw new Error("CATEGORY_NOT_FOUND");
+        }
+      }
+
+      const updated = await tx.studyPlanItem.update({
+        where: { id: itemId },
+        data: { categoryId: data.categoryId },
+        include: { courseInfo: true },
+      });
+      return toPlanItemResponse(updated);
+    });
+  },
+
   getStudyPlanGrades: async (userId: string, planId: string) => {
     const plan = assertOwned(
       await prisma.studyPlan.findUnique({
@@ -664,6 +698,7 @@ export const studyPlansService = {
           items: items.map((i) => ({
             id: i.id,
             courseNo: i.courseNo,
+            abbrName: i.courseInfo.abbrName,
             courseNameTh: i.courseInfo.courseNameTh,
             courseNameEn: i.courseInfo.courseNameEn,
             credit: formatDecimal(i.courseInfo.credit),

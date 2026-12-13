@@ -17,6 +17,7 @@ import {
   updateCustomCreditTargetRoute,
   updateGradesRoute,
   updatePlanCategoryRoute,
+  updatePlanItemCategoryRoute,
   updateStudyPlanRoute,
 } from "@/routes_define/studyPlans.routes.js";
 import { studyPlansService } from "@/services/studyPlansService.js";
@@ -306,6 +307,35 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (err.message === "ITEM_REQUIRED_BY_CURRICULUM") {
           return c.json({ error: "ITEM_REQUIRED_BY_CURRICULUM" }, 409);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.10b Label (or clear) a plan item's category
+  .openapi(updatePlanItemCategoryRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId, itemId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const item = await studyPlansService.updatePlanItemCategory(
+        userId,
+        planId,
+        itemId,
+        body,
+      );
+      return c.json({ data: item }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (
+          err.message === "ITEM_NOT_FOUND" ||
+          err.message === "CATEGORY_NOT_FOUND"
+        ) {
+          return c.json({ error: err.message }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);

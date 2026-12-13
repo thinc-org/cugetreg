@@ -193,6 +193,8 @@
               // Courses the curriculum requires are locked; only the student's
               // own additions (no requirementId) can be removed.
               removable: !i.requirementId,
+              categoryId: i.categoryId,
+              categoryName: categories.find((c) => c.id === i.categoryId)?.name,
             })),
           };
         }),
@@ -408,6 +410,19 @@
       );
     } finally {
       removing = false;
+    }
+  }
+
+  async function labelCourse(itemId: string, categoryId: string | null) {
+    const planId = data.detail?.plan.id;
+    if (!planId) return;
+    try {
+      await api.patch(`/study-plans/${planId}/items/${itemId}/category`, {
+        categoryId,
+      });
+      await invalidateAll();
+    } catch {
+      showError('ไม่สามารถระบุหมวดวิชาได้ กรุณาลองใหม่อีกครั้ง');
     }
   }
 
@@ -917,18 +932,19 @@
                       open={term.hasItems || term.semester !== 'SUMMER'}
                       studyProgram={data.detail.plan.studyProgram}
                       semester={term.semester}
+                      preferredFacultyCode={data.user.faculty ?? undefined}
                       categories={data.detail.categories}
-                      onAddCourse={(courseNo, genEdType, categoryId) =>
+                      onAddCourse={(courseNo, genEdType) =>
                         addCourse(
                           studyYear.year,
                           term.semester,
                           courseNo,
                           genEdType,
-                          categoryId,
                         )}
                       onAddFromCart={() =>
                         addFromCart(studyYear.year, term.semester)}
                       onRemoveCourse={requestRemoveItem}
+                      onLabelCourse={labelCourse}
                     />
                   {/each}
                 </div>

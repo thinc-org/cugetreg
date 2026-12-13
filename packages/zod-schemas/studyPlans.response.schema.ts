@@ -113,6 +113,7 @@ export const TermGradeSchema = z.object({
     z.object({
       id: z.string(),
       courseNo: z.string(),
+      abbrName: z.string(),
       courseNameTh: z.string(),
       courseNameEn: z.string(),
       credit: z.string(),

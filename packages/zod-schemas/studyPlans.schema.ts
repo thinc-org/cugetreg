@@ -73,6 +73,18 @@ export type UpdateStudyPlanBodySchema = z.output<
   typeof UpdateStudyPlanBodySchema
 >;
 
+// Labelling happens after a course is already in the plan, not at add-time —
+// categoryId: null clears the label back to unlabelled.
+export const UpdatePlanItemCategoryBodySchema = z
+  .object({
+    categoryId: z.string().nullable(),
+  })
+  .strict();
+
+export type UpdatePlanItemCategoryBodySchema = z.output<
+  typeof UpdatePlanItemCategoryBodySchema
+>;
+
 export const UpdateCustomCreditTargetBodySchema = z
   .object({
     targetCredit: z.number().int().min(0),

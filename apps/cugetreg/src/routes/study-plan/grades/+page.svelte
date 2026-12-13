@@ -2,7 +2,7 @@
   import { invalidateAll } from '$app/navigation';
   import { api } from '$lib/api';
 
-  import { ChevronLeft } from '@lucide/svelte';
+  import { ChevronDown, ChevronLeft } from '@lucide/svelte';
   import toast from 'svelte-french-toast';
 
   import { Button } from '@cugetreg/ui/atoms/button';
@@ -133,28 +133,34 @@
                   {#each term.items as item (item.id)}
                     <tr>
                       <td class="px-6 py-1">{item.courseNo}</td>
-                      <td class="truncate px-2 py-1">{item.courseNameTh}</td>
+                      <td class="truncate px-2 py-1">{item.abbrName}</td>
                       <td class="px-2 py-1">{item.credit}</td>
                       <td class="px-6 py-1">
-                        <select
-                          bind:value={
-                            () =>
-                              selectValue(
-                                item.isGraded,
-                                item.isWithdrawn,
-                                item.expectedGrade,
-                              ),
-                            (v) => updateGrade(item.id, v)
-                          }
-                          disabled={saving === item.id}
-                          autocomplete="off"
-                          class="rounded border border-neutral-300 px-1 py-0.5 text-sm"
-                        >
-                          <option value={UNGRADED}>-</option>
-                          {#each GRADE_OPTIONS as g (g.label)}
-                            <option value={g.value}>{g.label}</option>
-                          {/each}
-                        </select>
+                        <div class="relative inline-block">
+                          <select
+                            bind:value={
+                              () =>
+                                selectValue(
+                                  item.isGraded,
+                                  item.isWithdrawn,
+                                  item.expectedGrade,
+                                ),
+                              (v) => updateGrade(item.id, v)
+                            }
+                            disabled={saving === item.id}
+                            autocomplete="off"
+                            class="appearance-none rounded border border-neutral-300 py-0.5 pr-6 pl-1 text-sm"
+                          >
+                            <option value={UNGRADED}>-</option>
+                            {#each GRADE_OPTIONS as g (g.label)}
+                              <option value={g.value}>{g.label}</option>
+                            {/each}
+                          </select>
+                          <ChevronDown
+                            size={14}
+                            class="pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-neutral-500"
+                          />
+                        </div>
                       </td>
                     </tr>
                   {/each}

@@ -24,28 +24,24 @@
   interface StudyPlanSelectCoursePopoverProps {
     studyProgram: StudyProgram;
     semester: Semester;
-    categories?: { id: string; name: string }[];
+    // 2-digit faculty code (e.g. "21") — courses from the student's own faculty
+    // are ranked first in the results, nothing is excluded.
+    preferredFacultyCode?: string;
     open?: boolean;
     onTriggerClick?: () => void;
-    onSelectCourse: (
-      courseNo: string,
-      genEdType: GenEdType,
-      categoryId?: string,
-    ) => void;
+    onSelectCourse: (courseNo: string, genEdType: GenEdType) => void;
     onAddFromMainTimetable?: () => void;
   }
 
   let {
     studyProgram,
     semester,
-    categories = [],
+    preferredFacultyCode,
     open = $bindable(false),
     onTriggerClick,
     onSelectCourse,
     onAddFromMainTimetable,
   }: StudyPlanSelectCoursePopoverProps = $props();
-
-  let selectedCategoryId = $state('');
 
   let filter = $state<Filter>('all');
   let query = $state('');
@@ -110,7 +106,15 @@
         },
       });
       if (id !== requestId) return;
-      results = res.data.data;
+      // Rank the student's own faculty first — nothing is excluded, just reordered.
+      const data = res.data.data;
+      results = preferredFacultyCode
+        ? [...data].sort(
+            (a, b) =>
+              Number(b.courseInfo.faculty === preferredFacultyCode) -
+              Number(a.courseInfo.faculty === preferredFacultyCode),
+          )
+        : data;
       void loadOfferingHistory(results.map((c) => c.course.courseNo));
     } catch {
       if (id === requestId) results = [];
@@ -165,21 +169,6 @@
         <span>วิชาที่เลือกอาจไม่เปิดสอนในภาคการศึกษาที่คุณต้องการ</span>
       </div>
 
-      {#if categories.length > 0}
-        <label class="flex items-center gap-2 text-[12px] text-neutral-500">
-          <span class="shrink-0">หมวดวิชา</span>
-          <select
-            bind:value={selectedCategoryId}
-            class="flex-1 rounded-lg border border-neutral-200 p-1 text-[12px]"
-          >
-            <option value="">ไม่ระบุหมวด</option>
-            {#each categories as c (c.id)}
-              <option value={c.id}>{c.name}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
-
       <div class="flex items-center gap-2">
         {#each filters as item (item.value)}
           <button
@@ -221,17 +210,13 @@
               type="button"
               class="flex w-full shrink-0 flex-col rounded-[16px] border-2 border-[#4A70C6] px-5 py-4 text-left hover:bg-blue-50"
               onclick={() =>
-                onSelectCourse(
-                  course.course.courseNo,
-                  course.course.genEdType,
-                  selectedCategoryId || undefined,
-                )}
+                onSelectCourse(course.course.courseNo, course.course.genEdType)}
             >
               <span class="text-[14px] leading-5">
                 {course.course.courseNo}
               </span>
               <span class="truncate text-[14px] leading-5">
-                {course.courseInfo.courseNameTh}
+                {course.courseInfo.abbrName}
               </span>
               <span class="text-[14px] leading-5">
                 {course.courseInfo.credit} หน่วยกิต

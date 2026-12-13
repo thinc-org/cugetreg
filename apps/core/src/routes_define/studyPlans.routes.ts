@@ -9,6 +9,7 @@ import {
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
   UpdatePlanCategoryBodySchema,
+  UpdatePlanItemCategoryBodySchema,
   UpdateStudyPlanBodySchema,
 } from "@cugetreg/zod-schemas/study-plans";
 import {
@@ -299,6 +300,31 @@ export const removePlanItemRoute = createRoute({
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("ITEM_NOT_FOUND"),
     409: errorRes("ITEM_REQUIRED_BY_CURRICULUM"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.10b Label (or clear the label of) a course already in the plan
+export const updatePlanItemCategoryRoute = createRoute({
+  method: "patch",
+  path: "/{planId}/items/{itemId}/category",
+  summary: "4.10b Set or clear which category a plan item belongs to",
+  request: {
+    params: planIdParam.extend({ itemId: z.string() }),
+    body: {
+      content: {
+        "application/json": { schema: UpdatePlanItemCategoryBodySchema },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: SinglePlanItemResponseSchema } },
+      description: "Updated",
+    },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("ITEM_NOT_FOUND / CATEGORY_NOT_FOUND"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],

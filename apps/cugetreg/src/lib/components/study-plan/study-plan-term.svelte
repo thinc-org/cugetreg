@@ -20,6 +20,8 @@
     CourseCredit: number;
     color?: CardColor;
     removable?: boolean;
+    categoryId?: string | null;
+    categoryName?: string | null;
   }
 
   interface CategoryBadge {
@@ -39,14 +41,14 @@
     open?: boolean;
     studyProgram: StudyProgram;
     semester: Semester;
+    // 2-digit faculty code — ranks the student's own faculty's courses first
+    // in the add-course search (nothing is excluded).
+    preferredFacultyCode?: string;
     categories?: { id: string; name: string }[];
-    onAddCourse: (
-      courseNo: string,
-      genEdType: GenEdType,
-      categoryId?: string,
-    ) => void;
+    onAddCourse: (courseNo: string, genEdType: GenEdType) => void;
     onAddFromCart: () => void;
     onRemoveCourse?: (id: string) => void;
+    onLabelCourse?: (itemId: string, categoryId: string | null) => void;
     class?: string;
   }
 
@@ -59,10 +61,12 @@
     open = $bindable(true),
     studyProgram,
     semester,
+    preferredFacultyCode,
     categories = [],
     onAddCourse,
     onAddFromCart,
     onRemoveCourse,
+    onLabelCourse,
     class: className = '',
   }: StudyPlanTermProps = $props();
 </script>
@@ -107,13 +111,17 @@
           color={course.color}
           removable={course.removable}
           onRemove={() => onRemoveCourse?.(course.id)}
+          categoryId={course.categoryId}
+          categoryName={course.categoryName}
+          {categories}
+          onLabelCourse={(categoryId) => onLabelCourse?.(course.id, categoryId)}
         />
       {/each}
 
       <StudyPlanSelectCoursePopover
         {studyProgram}
         {semester}
-        {categories}
+        {preferredFacultyCode}
         onSelectCourse={onAddCourse}
         onAddFromMainTimetable={onAddFromCart}
       />

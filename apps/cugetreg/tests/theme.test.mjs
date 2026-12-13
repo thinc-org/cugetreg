@@ -14,11 +14,19 @@ test('component color tokens preserve the original light palette and separate da
 
   const colors = [
     ['surface', 'var(--neutral-white)', 'var(--neutral-50)'],
-    ['sidebar-rail', 'var(--neutral-white)', 'var(--color-surface-container-lowest)'],
+    [
+      'sidebar-rail',
+      'var(--neutral-white)',
+      'var(--color-surface-container-lowest)',
+    ],
     ['home-field', '#f1f3f7', 'var(--color-surface-container-lowest)'],
     ['home-label', 'var(--color-gray-400)', 'var(--color-on-surface-var)'],
     ['home-heading', '#000000', 'var(--color-on-surface)'],
-    ['home-sort-foreground', 'var(--color-gray-700)', 'var(--color-on-surface)'],
+    [
+      'home-sort-foreground',
+      'var(--color-gray-700)',
+      'var(--color-on-surface)',
+    ],
     ['course-chip', '#4a4b57', 'var(--color-primary)'],
     ['section-foreground', '#000000', 'var(--color-on-surface)'],
     ['section-muted', '#6f7593', 'var(--color-on-surface-var)'],
@@ -28,7 +36,10 @@ test('component color tokens preserve the original light palette and separate da
   ];
 
   for (const [name, lightValue, darkValue] of colors) {
-    assert.ok(light.includes(`--color-${name}: ${lightValue};`), `${name}: light`);
+    assert.ok(
+      light.includes(`--color-${name}: ${lightValue};`),
+      `${name}: light`,
+    );
     assert.ok(dark.includes(`--color-${name}: ${darkValue};`), `${name}: dark`);
   }
 });

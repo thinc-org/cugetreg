@@ -175,24 +175,22 @@ const TERMS: Term[] = [
   {
     yearOfStudy: 3,
     semester: Semester.SUMMER,
-    required: [{ courseNo: "2100301", name: "Engineering Practice", credit: 2 }],
+    required: [
+      { courseNo: "2100301", name: "Engineering Practice", credit: 2 },
+    ],
     categoryCredits: {},
   },
   {
     yearOfStudy: 4,
     semester: Semester.FIRST,
-    required: [
-      { courseNo: "2110488", name: "Capstone Project I", credit: 2 },
-    ],
+    required: [{ courseNo: "2110488", name: "Capstone Project I", credit: 2 }],
     // 3x APPROVED ELECTIVES (3 each) = 9; 2x General Education (3 each) = 6.
     categoryCredits: { elective: 9, gened: 6 },
   },
   {
     yearOfStudy: 4,
     semester: Semester.SECOND,
-    required: [
-      { courseNo: "2110489", name: "Capstone Project II", credit: 3 },
-    ],
+    required: [{ courseNo: "2110489", name: "Capstone Project II", credit: 3 }],
     // Study Abroad for 21st Century Skill I (3) + 2x APPROVED ELECTIVES (3
     // each) = 9 elective; FREE ELECTIVE = 3.
     categoryCredits: { elective: 9, free: 3 },
@@ -259,9 +257,10 @@ async function main() {
         });
         addCredit("core", term.yearOfStudy, term.semester, course.credit);
       }
-      for (const [category, credit] of Object.entries(
-        term.categoryCredits,
-      ) as [keyof typeof CATEGORY, number][]) {
+      for (const [category, credit] of Object.entries(term.categoryCredits) as [
+        keyof typeof CATEGORY,
+        number,
+      ][]) {
         addCredit(category, term.yearOfStudy, term.semester, credit);
       }
     }

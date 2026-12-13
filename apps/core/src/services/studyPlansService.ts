@@ -513,6 +513,11 @@ export const studyPlansService = {
       if (!item || item.planId !== planId) {
         throw new Error("ITEM_NOT_FOUND");
       }
+      // A course the curriculum requires is locked — only items the student
+      // added themselves (no requirementId) can be removed.
+      if (item.requirementId) {
+        throw new Error("ITEM_REQUIRED_BY_CURRICULUM");
+      }
       await tx.studyPlanItem.delete({ where: { id: itemId } });
     });
   },

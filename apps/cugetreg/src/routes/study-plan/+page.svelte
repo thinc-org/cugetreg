@@ -6,12 +6,6 @@
   import StudyPlanFavoriteCourseList from '$lib/components/study-plan/study-plan-favorite-course-list.svelte';
   import StudyPlanTerm from '$lib/components/study-plan/study-plan-term.svelte';
   import { studyProgramMapper } from '$lib/mapper';
-  import { getCartSelectionController } from '$lib/stores/cart-selection.svelte';
-  import {
-    CART_PROMISE_KEY,
-    type CartPromise,
-    getUserCartStore,
-  } from '$lib/stores/user-cart';
 
   import {
     BookMarked,
@@ -23,7 +17,6 @@
     Plus,
     TriangleAlert,
   } from '@lucide/svelte';
-  import { getContext } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import { MediaQuery } from 'svelte/reactivity';
   import { slide } from 'svelte/transition';
@@ -33,7 +26,6 @@
   import { useLocale } from '@cugetreg/ui/i18n';
   import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
   import { ErrorDialog } from '@cugetreg/ui/molecules/error-dialog';
-  import { SelectTimetable } from '@cugetreg/ui/molecules/select-timetable';
   import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
   import {
     FACULTIES,
@@ -81,6 +73,19 @@
       h = (h * 31 + categoryId.charCodeAt(i)) >>> 0;
     }
     return CARD_COLORS[h % CARD_COLORS.length];
+  }
+
+  // shortcut: the plan has no stored "which academic year is ปี 1" field, so
+  // this infers it from when the plan was created (converted to Buddhist Era).
+  // Upgrade to a real stored start-year if students ever create a plan well
+  // before or after their actual year 1.
+  const planStartYear = $derived(
+    data.detail
+      ? new Date(data.detail.plan.createdAt).getFullYear() + 543
+      : null,
+  );
+  function academicYearForYear(year: number) {
+    return planStartYear !== null ? planStartYear + (year - 1) : null;
   }
 
   // Always render the full 4-year grid so empty terms still show their
@@ -154,7 +159,9 @@
                   : i.course.courseNameTh,
               CourseCredit: Number(i.course.credit || 0),
               color: colorForCategory(i.categoryId),
-              removable: true,
+              // Courses the curriculum requires are locked; only the student's
+              // own additions (no requirementId) can be removed.
+              removable: !i.requirementId,
             })),
           };
         }),
@@ -286,8 +293,14 @@
     try {
       await api.delete(`/study-plans/${planId}/items/${itemId}`);
       await invalidateAll();
-    } catch {
-      showError('ไม่สามารถลบรายวิชาได้ กรุณาลองใหม่อีกครั้ง');
+    } catch (err) {
+      const code = (err as { response?: { data?: { error?: string } } })
+        .response?.data?.error;
+      showError(
+        code === 'ITEM_REQUIRED_BY_CURRICULUM'
+          ? 'วิชานี้เป็นวิชาบังคับตามหลักสูตร ไม่สามารถลบออกได้'
+          : 'ไม่สามารถลบรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
+      );
     } finally {
       removing = false;
     }
@@ -377,9 +390,69 @@
     }
   }
 
-  const userCart = getUserCartStore();
-  const cartPromise = getContext<CartPromise>(CART_PROMISE_KEY);
-  const cartSelection = getCartSelectionController();
+  // --- which (year, semester) favourited courses get added to -----------------
+  let favoriteContextYear = $state(1);
+  let favoriteContextSemester = $state<Semester>('FIRST');
+
+  interface FavoriteApiCourse {
+    courseNo: string;
+    abbrName: string;
+    genEdType: GenEdType;
+  }
+
+  let favorites = $state<FavoriteApiCourse[]>([]);
+  let favoritesLoading = $state(false);
+
+  async function loadFavorites() {
+    const academicYear = academicYearForYear(favoriteContextYear);
+    const studyProgram = data.detail?.plan.studyProgram;
+    if (academicYear === null || !studyProgram) {
+      favorites = [];
+      return;
+    }
+    favoritesLoading = true;
+    try {
+      const res = await api.get('/courses/favorite', {
+        params: {
+          academicYear,
+          semester: favoriteContextSemester,
+          studyProgram,
+        },
+      });
+      favorites = res.data.courses;
+    } catch {
+      favorites = [];
+    } finally {
+      favoritesLoading = false;
+    }
+  }
+
+  $effect(() => {
+    void favoriteContextYear;
+    void favoriteContextSemester;
+    void data.detail?.plan.id;
+    void loadFavorites();
+  });
+
+  async function addFavoriteToTerm(courseNo: string) {
+    const course = favorites.find((f) => f.courseNo === courseNo);
+    if (!course) return;
+    await addCourse(
+      favoriteContextYear,
+      favoriteContextSemester,
+      courseNo,
+      course.genEdType,
+    );
+  }
+
+  async function unfavoriteCourse(courseNo: string) {
+    try {
+      await api.delete(`/courses/${courseNo}/favorite`);
+      await loadFavorites();
+    } catch {
+      showError('ไม่สามารถนำออกจากรายการโปรดได้ กรุณาลองใหม่อีกครั้ง');
+    }
+  }
 
   let sidebarExpanded = $state(true);
   let openPanel = $state<string | null>(null);
@@ -418,32 +491,6 @@
     activePanel = 'favorite_only';
   }
 
-  const mockFavoriteCourses = [
-    {
-      id: 'favorite-1',
-      courseCode: '0000000',
-      courseName: 'PARAGRAP WRITING',
-      genEdType: 'HU',
-    },
-    {
-      id: 'favorite-2',
-      courseCode: '0000000',
-      courseName: 'A VERY LONG SUB...',
-    },
-    {
-      id: 'favorite-3',
-      courseCode: '0000000',
-      courseName: 'ART SCI FIND HAP',
-      genEdType: 'SC',
-    },
-    {
-      id: 'favorite-4',
-      courseCode: '0000000',
-      courseName: 'ART HAP FIND SCI',
-      genEdType: 'SO',
-    },
-  ] as const;
-
   const CREDIT_COLORS = ['#4A70C6', '#29CDB0', '#FACC3D', '#7D68F5', '#F472B6'];
 
   // Plan-wide credit targets (no yearOfStudy/semester) drive the sidebar —
@@ -481,6 +528,14 @@
       creditProgress.map((c) => [c.id, c.target]),
     );
     editingCredits = true;
+  }
+
+  // Every other action on this page saves immediately (no local draft) except
+  // the credit-edit form, so "reset" discards that draft and reloads the
+  // plan from the server.
+  function resetChanges() {
+    editingCredits = false;
+    void invalidateAll();
   }
 
   async function saveCredits() {
@@ -560,36 +615,28 @@
 
       {#snippet panelContent({ expanded })}
         {#if expanded}
-          <div class="relative mb-6 flex flex-col gap-2">
-            {#await cartPromise}
-              <div
-                class="flex items-center justify-center gap-2 px-2 py-8 text-gray-400"
+          <div class="mb-6 flex flex-col gap-2 px-2 pt-5">
+            <span class="text-sm text-neutral-500">
+              คุณกำลังจัดแผนการเรียน...
+            </span>
+            <div class="flex gap-2">
+              <select
+                bind:value={favoriteContextYear}
+                class="flex-1 rounded-xl border border-neutral-200 p-2 text-sm"
               >
-                <Loader2 class="animate-spin" size={24} />
-                <span class="text-sm">กำลังโหลดตารางเรียน...</span>
-              </div>
-            {:then}
-              <SelectTimetable
-                class="px-2 pt-5"
-                options={$userCart.cartList?.map((item) => ({
-                  name: item.name,
-                  id: item.id,
-                })) ?? []}
-                bind:value={
-                  () => cartSelection.selectedId,
-                  (id) => void cartSelection.select(id)
-                }
-                semester={$userCart.currentCart.semester}
-                semesterType={$userCart.currentCart.studyProgram}
-                academicYear={$userCart.currentCart.academicYear}
-              />
-            {:catch}
-              <div
-                class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"
+                {#each years as studyYear (studyYear.year)}
+                  <option value={studyYear.year}>ปี {studyYear.year}</option>
+                {/each}
+              </select>
+              <select
+                bind:value={favoriteContextSemester}
+                class="flex-1 rounded-xl border border-neutral-200 p-2 text-sm"
               >
-                โหลดตารางเรียนไม่สำเร็จ
-              </div>
-            {/await}
+                {#each TERMS as semester (semester)}
+                  <option value={semester}>{SEMESTER_LABEL[semester]}</option>
+                {/each}
+              </select>
+            </div>
           </div>
           <div
             class="mb-6 flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
@@ -614,6 +661,7 @@
                 variant="outlined"
                 color="neutral"
                 class="text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
+                onclick={resetChanges}
               >
                 คืนค่าเดิม
               </Button>
@@ -676,6 +724,9 @@
               <section class="flex flex-col gap-4">
                 <h2 class="text-2xl font-bold text-black">
                   ปี {studyYear.year}
+                  {#if academicYearForYear(studyYear.year) !== null}
+                    ปีการศึกษา {academicYearForYear(studyYear.year)}
+                  {/if}
                 </h2>
                 <div class="flex flex-col gap-6">
                   {#each studyYear.terms as term (term.TermName)}
@@ -766,7 +817,14 @@
 
     <label class="flex w-full flex-col gap-2">
       <span class="text-sm text-[#353745]">ชื่อแผนการเรียน</span>
-      <Input bind:value={newName} placeholder="เช่น แผนการเรียน 1" />
+      <Input
+        bind:value={newName}
+        maxlength={30}
+        placeholder="เช่น แผนการเรียน 1"
+      />
+      <span class="self-end text-xs text-gray-400">
+        {newName.length}/30
+      </span>
     </label>
 
     <div class="flex w-full flex-col gap-2">
@@ -1017,7 +1075,29 @@
     {/if}
     {#if !collapsible || isFavoriteOpen}
       <div transition:slide={{ duration: 250, easing: cubicOut }}>
-        <StudyPlanFavoriteCourseList courses={[...mockFavoriteCourses]} />
+        {#if favoritesLoading}
+          <div
+            class="flex items-center justify-center gap-2 py-6 text-neutral-400"
+          >
+            <Loader2 class="animate-spin" size={20} />
+            <span class="text-sm">กำลังโหลด...</span>
+          </div>
+        {:else if favorites.length === 0}
+          <p class="py-6 text-center text-sm text-neutral-400">
+            ยังไม่มีวิชาที่ถูกใจในภาคการศึกษานี้
+          </p>
+        {:else}
+          <StudyPlanFavoriteCourseList
+            courses={favorites.map((f) => ({
+              id: f.courseNo,
+              courseCode: f.courseNo,
+              courseName: f.abbrName,
+              genEdType: f.genEdType === 'NO' ? undefined : f.genEdType,
+            }))}
+            onAddCourse={addFavoriteToTerm}
+            onRemoveCourse={unfavoriteCourse}
+          />
+        {/if}
       </div>
     {/if}
     <hr class="mb-6 border-t border-neutral-100" />

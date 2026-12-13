@@ -280,6 +280,9 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
         }
+        if (err.message === "ITEM_REQUIRED_BY_CURRICULUM") {
+          return c.json({ error: "ITEM_REQUIRED_BY_CURRICULUM" }, 409);
+        }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
     }

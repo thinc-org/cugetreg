@@ -280,6 +280,7 @@ export const removePlanItemRoute = createRoute({
     204: { description: "Deleted" },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("ITEM_NOT_FOUND"),
+    409: errorRes("ITEM_REQUIRED_BY_CURRICULUM"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],

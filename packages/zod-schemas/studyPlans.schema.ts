@@ -4,7 +4,7 @@ import { semester, studyProgram } from "./constants.js";
 
 export const CreateStudyPlanBodySchema = z
   .object({
-    name: z.string().nonempty(),
+    name: z.string().nonempty().max(30),
     // Scopes which Course offerings and which of the user's carts this plan can draw
     // from. Required, and immutable after creation, same as curriculumId.
     studyProgram: studyProgram,

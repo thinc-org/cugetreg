@@ -194,7 +194,6 @@
               // own additions (no requirementId) can be removed.
               removable: !i.requirementId,
               categoryId: i.categoryId,
-              categoryName: categories.find((c) => c.id === i.categoryId)?.name,
             })),
           };
         }),
@@ -297,13 +296,18 @@
   let newCustomDepartment = $state('');
   let submitting = $state(false);
 
+  // A curriculum only belongs to one study program (e.g. CP is ทวิภาค only) —
+  // scope the faculty/curriculum choices to whichever program was picked.
+  const curriculaInProgram = $derived(
+    data.curricula.filter((c) => c.studyProgram === newProgram),
+  );
   const facultyOptions = $derived([
-    ...new Set(data.curricula.map((c) => c.faculty)),
+    ...new Set(curriculaInProgram.map((c) => c.faculty)),
   ]);
   // Picking a faculty narrows straight to its curricula — no separate
   // department step, since the curriculum name already identifies the program.
   const curriculaInFaculty = $derived(
-    data.curricula.filter((c) => c.faculty === newFaculty),
+    curriculaInProgram.filter((c) => c.faculty === newFaculty),
   );
   const matchedCurriculum = $derived(
     curriculaInFaculty.find((c) => c.id === newCurriculumId) ?? null,
@@ -731,6 +735,9 @@
       newCategoryName = '';
       newCategoryCredit = 0;
       await invalidateAll();
+      // Still in edit mode — re-sync the drafts so the newly created category
+      // (and its default target) shows up instead of a blank row.
+      openEditCredits();
     } catch {
       showError('ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
@@ -1123,7 +1130,11 @@
             class={newProgram === program
               ? 'flex-1 bg-[#4A70C6] text-white'
               : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
-            onclick={() => (newProgram = program)}
+            onclick={() => {
+              newProgram = program;
+              newFaculty = '';
+              newCurriculumId = '';
+            }}
           >
             {studyProgramMapper(program, locale.current)}
           </Button>
@@ -1132,21 +1143,25 @@
     </div>
 
     {#if planKind === 'curriculum'}
-      <label class="flex w-full flex-col gap-2">
-        <span class="text-sm text-[#353745]">คณะ</span>
-        <select
-          bind:value={newFaculty}
-          onchange={() => (newCurriculumId = '')}
-          class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
-        >
-          <option value="" disabled>เลือกคณะ</option>
-          {#each facultyOptions as code (code)}
-            <option value={code}>
-              {FACULTIES[code as FacultyId]?.th ?? code}
-            </option>
-          {/each}
-        </select>
-      </label>
+      {#if !newProgram}
+        <p class="text-xs text-gray-400">กรุณาเลือกระบบการศึกษาก่อน</p>
+      {:else}
+        <label class="flex w-full flex-col gap-2">
+          <span class="text-sm text-[#353745]">คณะ</span>
+          <select
+            bind:value={newFaculty}
+            onchange={() => (newCurriculumId = '')}
+            class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+          >
+            <option value="" disabled>เลือกคณะ</option>
+            {#each facultyOptions as code (code)}
+              <option value={code}>
+                {FACULTIES[code as FacultyId]?.th ?? code}
+              </option>
+            {/each}
+          </select>
+        </label>
+      {/if}
 
       {#if newFaculty && curriculaInFaculty.length > 0}
         <label class="flex w-full flex-col gap-2">

@@ -14,9 +14,9 @@
     onRemove?: () => void;
     class?: string;
     // Labelling: the student picks a category after the course is already in the
-    // plan (not at add-time) — pass categories + a handler to enable it.
+    // plan (not at add-time) — pass categories + a handler to enable it. The
+    // card's colour (see `color`) already represents the category visually.
     categoryId?: string | null;
-    categoryName?: string | null;
     categories?: { id: string; name: string }[];
     onLabelCourse?: (categoryId: string | null) => void;
   }
@@ -30,7 +30,6 @@
     onRemove,
     class: className = '',
     categoryId = null,
-    categoryName = null,
     categories = [],
     onLabelCourse,
   }: StudyPlanCourseCardProps = $props();
@@ -117,9 +116,4 @@
       </Popover.Root>
     {/if}
   </div>
-  {#if categoryName}
-    <p class="truncate text-[11px] leading-4 text-[#353745]/70">
-      {categoryName}
-    </p>
-  {/if}
 </article>

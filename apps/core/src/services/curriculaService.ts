@@ -12,6 +12,7 @@ export const curriculaService = {
       faculty: unmapFacultyCode(c.faculty)!,
       department: c.department,
       name: c.name,
+      studyProgram: c.studyProgram,
     }));
   },
 };

@@ -140,10 +140,14 @@ model CourseFavorite {
 // 4YearPlan
 
 model Curriculum {
-  id         String  @id @default(cuid())
-  faculty    Faculty
-  department String?
-  name       String
+  id           String       @id @default(cuid())
+  faculty      Faculty
+  department   String?
+  name         String
+  // Which study program this curriculum belongs to — a curriculum only shows up
+  // as a choice once the student has picked the matching program when creating
+  // a plan.
+  studyProgram StudyProgram @map("study_program")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

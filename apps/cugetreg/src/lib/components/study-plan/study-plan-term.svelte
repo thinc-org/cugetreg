@@ -21,7 +21,6 @@
     color?: CardColor;
     removable?: boolean;
     categoryId?: string | null;
-    categoryName?: string | null;
   }
 
   interface CategoryBadge {
@@ -112,7 +111,6 @@
           removable={course.removable}
           onRemove={() => onRemoveCourse?.(course.id)}
           categoryId={course.categoryId}
-          categoryName={course.categoryName}
           {categories}
           onLabelCourse={(categoryId) => onLabelCourse?.(course.id, categoryId)}
         />

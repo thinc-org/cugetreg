@@ -1,4 +1,5 @@
 import { prisma } from "@/db/clients.js";
+import { formatDecimal } from "@/utils/utils.js";
 
 import * as R from "remeda";
 
@@ -198,11 +199,11 @@ export const cartService = {
       cartOrder: item.cartOrder,
       isGraded: item.isGraded,
       genEdType: item.courseData?.genEdType ?? "NO",
-      expectedGrade: item.expectedGrade.toString(),
+      expectedGrade: formatDecimal(item.expectedGrade),
       course: {
         courseNameTh: item.info.courseNameTh,
         courseNameEn: item.info.courseNameEn,
-        credit: item.info.credit.toString(),
+        credit: formatDecimal(item.info.credit),
         abbrName: item.info.abbrName,
       },
       section: item.sectionData

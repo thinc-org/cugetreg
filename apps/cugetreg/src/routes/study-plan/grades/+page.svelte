@@ -19,14 +19,14 @@
   };
 
   const GRADE_OPTIONS = [
-    { label: 'A', value: 4 },
-    { label: 'B+', value: 3.5 },
-    { label: 'B', value: 3 },
-    { label: 'C+', value: 2.5 },
-    { label: 'C', value: 2 },
-    { label: 'D+', value: 1.5 },
-    { label: 'D', value: 1 },
-    { label: 'F', value: 0 },
+    { label: 'A', value: '4' },
+    { label: 'B+', value: '3.5' },
+    { label: 'B', value: '3' },
+    { label: 'C+', value: '2.5' },
+    { label: 'C', value: '2' },
+    { label: 'D+', value: '1.5' },
+    { label: 'D', value: '1' },
+    { label: 'F', value: '0' },
   ];
   const UNGRADED = 'ungraded';
 

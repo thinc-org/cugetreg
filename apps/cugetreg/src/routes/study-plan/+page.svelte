@@ -796,6 +796,8 @@
                   onAddSchedule={openCreate}
                   onRename={() => (showRenamePlanModal = true)}
                   onDelete={() => (showDeletePlanModal = true)}
+                  addScheduleLabel="เพิ่มแผนการเรียน"
+                  deleteLabel="ลบแผนการเรียน"
                 />
               </div>
             {/if}

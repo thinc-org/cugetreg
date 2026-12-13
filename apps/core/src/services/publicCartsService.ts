@@ -5,6 +5,7 @@ import {
   type SectionClass,
   Visible,
 } from "@/generated/prisma/client.js";
+import { formatDecimal } from "@/utils/utils.js";
 
 import * as R from "remeda";
 
@@ -83,7 +84,7 @@ export const publicCartsService = {
         abbrName: item.info.abbrName,
         courseNameTh: item.info.courseNameTh,
         courseNameEn: item.info.courseNameEn,
-        credit: item.info.credit.toString(),
+        credit: formatDecimal(item.info.credit),
       },
       sections: item.sections,
     }));
@@ -240,7 +241,7 @@ export const publicCartsService = {
               abbrName: item.courseInfo.abbrName,
               courseNameTh: item.courseInfo.courseNameTh,
               courseNameEn: item.courseInfo.courseNameEn,
-              credit: item.courseInfo.credit.toString(),
+              credit: formatDecimal(item.courseInfo.credit),
             },
             sections: matchingCourse?.sections ?? [],
           };

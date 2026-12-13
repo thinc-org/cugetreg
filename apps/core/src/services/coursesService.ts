@@ -8,6 +8,7 @@ import {
   mapStudyProgram,
   unmapFacultyCode,
 } from "@/utils/enumMapper.js";
+import { formatDecimal } from "@/utils/utils.js";
 
 import type {
   GetCourseDetailQuerySchema,
@@ -226,7 +227,7 @@ async function getFavoriteCourses(
       abbrName: course.abbrName,
       faculty: course.faculty,
       department: course.department,
-      credit: course.credit.toString(),
+      credit: formatDecimal(course.credit),
       creditHours: course.creditHours,
       genEdType: course.courses[0].genEdType,
       courseCondition: course.courses[0].courseCondition,

@@ -28,6 +28,8 @@
 		onAddSchedule?: () => void;
 		onPin?: () => void;
 		onDelete?: () => void;
+		addScheduleLabel?: string;
+		deleteLabel?: string;
 	}
 
 	let {
@@ -38,7 +40,9 @@
 		onDuplicate = () => {},
 		onAddSchedule = () => {},
 		onPin = () => {},
-		onDelete = () => {}
+		onDelete = () => {},
+		addScheduleLabel,
+		deleteLabel
 	}: EditScheduleProps = $props();
 
 	const t = useTranslations(
@@ -75,7 +79,7 @@
 		},
 		{
 			icon: Plus,
-			label: t('addSchedule'),
+			label: addScheduleLabel ?? t('addSchedule'),
 			onclick: () => onAddSchedule()
 		},
 		{
@@ -85,7 +89,7 @@
 		},
 		{
 			icon: Trash,
-			label: t('delete'),
+			label: deleteLabel ?? t('delete'),
 			onclick: () => onDelete(),
 			danger: true
 		}
@@ -94,7 +98,7 @@
 
 <div class={cn('flex space-x-2', className)}>
 	<select
-		class="w-40 max-w-[200px] truncate rounded-xl border border-neutral-200 p-2 lg:mx-1"
+		class="w-40 max-w-[200px] truncate rounded-xl border border-neutral-200 p-2 pr-6 lg:mx-1"
 		bind:value={currentScheduleId}
 	>
 		{#each schedules as schedule (schedule.id)}

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { api } from '$lib/api';
-  import { ALLOWED_ACADEMIC_YEAR } from '$lib/semesterOptions';
+  import {
+    ALLOWED_ACADEMIC_YEAR,
+    getSemesterShortLabel,
+  } from '$lib/semesterOptions';
 
   import { Plus, Search, TriangleAlert, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
@@ -11,7 +14,10 @@
     Semester,
     StudyProgram,
   } from '@cugetreg/zod-schemas';
-  import type { GetCourseResponse } from '@cugetreg/zod-schemas/courses-response';
+  import type {
+    CourseOfferingHistoryResponse,
+    GetCourseResponse,
+  } from '@cugetreg/zod-schemas/courses-response';
 
   type Filter = 'all' | 'gened' | 'elective';
 
@@ -37,6 +43,37 @@
   let query = $state('');
   let results = $state<GetCourseResponse['data']>([]);
   let loading = $state(false);
+  let offeringHistory = $state<
+    Record<string, CourseOfferingHistoryResponse['data']>
+  >({});
+
+  function offeringLabel(courseNo: string): string | null {
+    const history = offeringHistory[courseNo];
+    if (!history) return null;
+    if (!history.consistent) return 'เปิดสอนไม่สม่ำเสมอ';
+    const semesters = history.bySemester
+      .filter((s) => s.count > 0)
+      .map((s) => getSemesterShortLabel(s.semester));
+    return semesters.length > 0
+      ? `เปิดสอนสม่ำเสมอ (${semesters.join(', ')})`
+      : 'ยังไม่มีข้อมูลการเปิดสอน';
+  }
+
+  async function loadOfferingHistory(courseNos: string[]) {
+    const pending = courseNos.filter((no) => !(no in offeringHistory));
+    await Promise.all(
+      pending.map(async (courseNo) => {
+        try {
+          const res = await api.get<CourseOfferingHistoryResponse>(
+            `/courses/${courseNo}/offering-history`,
+          );
+          offeringHistory[courseNo] = res.data.data;
+        } catch {
+          // leave missing — card just omits the label
+        }
+      }),
+    );
+  }
 
   const filters: { value: Filter; label: string; class: string }[] = [
     { value: 'all', label: 'ทั้งหมด', class: 'border-[#353745]' },
@@ -66,6 +103,7 @@
       });
       if (id !== requestId) return;
       results = res.data.data;
+      void loadOfferingHistory(results.map((c) => c.course.courseNo));
     } catch {
       if (id === requestId) results = [];
     } finally {
@@ -124,7 +162,7 @@
           <button
             type="button"
             class={cn(
-              'rounded-[8px] border-2 px-3 py-0.5 text-[14px] font-medium transition-colors',
+              'shrink-0 rounded-[8px] border-2 px-3 py-0.5 text-[14px] font-medium whitespace-nowrap transition-colors',
               item.class,
               filter === item.value ? 'bg-neutral-100' : 'bg-white',
             )}
@@ -134,13 +172,17 @@
             {item.label}
           </button>
         {/each}
-        <div class="ml-auto flex items-center gap-1">
-          <Search size={16} strokeWidth={2.5} class="text-neutral-400" />
+        <div class="ml-auto flex min-w-0 flex-1 items-center gap-1">
+          <Search
+            size={16}
+            strokeWidth={2.5}
+            class="shrink-0 text-neutral-400"
+          />
           <input
             type="text"
             bind:value={query}
             placeholder="ค้นหา"
-            class="w-24 border-b border-neutral-300 text-[14px] outline-none"
+            class="min-w-0 flex-1 border-b border-neutral-300 text-[14px] outline-none"
           />
         </div>
       </div>
@@ -167,6 +209,11 @@
               <span class="text-[14px] leading-5">
                 {course.courseInfo.credit} หน่วยกิต
               </span>
+              {#if offeringLabel(course.course.courseNo)}
+                <span class="text-[12px] leading-5 text-neutral-400">
+                  {offeringLabel(course.course.courseNo)}
+                </span>
+              {/if}
             </button>
           {:else}
             <p class="py-8 text-center text-neutral-400">ไม่พบรายวิชา</p>

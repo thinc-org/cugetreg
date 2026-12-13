@@ -187,3 +187,6 @@ export const CourseOfferingHistoryResponseSchema = z.object({
     bySemester: z.array(z.object({ semester: semester, count: z.number() })),
   }),
 });
+export type CourseOfferingHistoryResponse = z.infer<
+  typeof CourseOfferingHistoryResponseSchema
+>;

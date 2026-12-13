@@ -1,6 +1,7 @@
 import { isUniqueViolation, prisma } from "@/db/clients.js";
 import type { Semester } from "@/generated/prisma/client.js";
 import type { Prisma } from "@/generated/prisma/client.js";
+import { formatDecimal } from "@/utils/utils.js";
 
 import type {
   AddPlanItemBodySchema,
@@ -31,13 +32,13 @@ function toPlanItemResponse(
     categoryId: item.categoryId,
     requirementId: item.requirementId,
     isGraded: item.isGraded,
-    expectedGrade: item.expectedGrade.toString(),
+    expectedGrade: formatDecimal(item.expectedGrade),
     itemOrder: item.itemOrder,
     course: {
       abbrName: item.courseInfo.abbrName,
       courseNameTh: item.courseInfo.courseNameTh,
       courseNameEn: item.courseInfo.courseNameEn,
-      credit: item.courseInfo.credit.toString(),
+      credit: formatDecimal(item.courseInfo.credit),
     },
   };
 }
@@ -423,12 +424,12 @@ export const studyPlansService = {
   },
 
   // Candidates for "add from schedule" — the user's cart items across every one of their
-  // carts whose semester matches, regardless of academic year, excluding courses already
-  // placed anywhere in this plan.
+  // carts whose study program matches, regardless of semester or academic year,
+  // excluding courses already placed anywhere in this plan.
   listCartCandidates: async (
     userId: string,
     planId: string,
-    semester: Semester,
+    _semester: Semester,
   ) => {
     const plan = assertOwned(
       await prisma.studyPlan.findUnique({
@@ -442,7 +443,7 @@ export const studyPlansService = {
 
     const cartItems = await prisma.cartItem.findMany({
       where: {
-        cart: { userId, semester, studyProgram: plan.studyProgram },
+        cart: { userId, studyProgram: plan.studyProgram },
       },
       include: { cart: true, courseInfo: true },
     });
@@ -458,7 +459,7 @@ export const studyPlansService = {
         abbrName: item.courseInfo.abbrName,
         courseNameTh: item.courseInfo.courseNameTh,
         courseNameEn: item.courseInfo.courseNameEn,
-        credit: item.courseInfo.credit.toString(),
+        credit: formatDecimal(item.courseInfo.credit),
       }));
   },
 
@@ -477,15 +478,14 @@ export const studyPlansService = {
         throw new Error("CATEGORY_NOT_FOUND");
       }
 
-      // Only pull items from carts the caller actually owns, matched by semester and
-      // study program. The academic year of the real timetable doesn't need to match
-      // the plan's term.
+      // Only pull items from carts the caller actually owns, matched by study program.
+      // Neither the cart's semester nor academic year need to match the plan's term —
+      // `data.semester` below is just which term in the plan to drop the items into.
       const cartItems = await tx.cartItem.findMany({
         where: {
           id: { in: data.cartItemIds },
           cart: {
             userId,
-            semester: data.semester,
             studyProgram: plan.studyProgram,
           },
         },
@@ -615,9 +615,9 @@ export const studyPlansService = {
             courseNo: i.courseNo,
             courseNameTh: i.courseInfo.courseNameTh,
             courseNameEn: i.courseInfo.courseNameEn,
-            credit: i.courseInfo.credit.toString(),
+            credit: formatDecimal(i.courseInfo.credit),
             isGraded: i.isGraded,
-            expectedGrade: i.expectedGrade.toString(),
+            expectedGrade: formatDecimal(i.expectedGrade),
           })),
           termCredit: termCredit.toFixed(1),
           termGpa:

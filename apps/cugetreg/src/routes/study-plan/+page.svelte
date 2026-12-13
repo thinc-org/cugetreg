@@ -445,8 +445,10 @@
   // shortcut: GET /courses/favorite requires a single (academicYear, semester)
   // to match against course offerings — there's no "any term" mode — so this
   // pools the user's favourites by querying every real semester for the
-  // latest catalog year and merging. Upgrade to a true any-term list if the
-  // backend grows one.
+  // latest catalog year and merging. studyProgram stays scoped to the plan's
+  // own — a course from a different study program could never be added to
+  // this plan anyway (addPlanItem looks courses up by the plan's own
+  // studyProgram), so there's nothing to pool there.
   async function loadFavorites() {
     const studyProgram = data.detail?.plan.studyProgram;
     if (!studyProgram) {

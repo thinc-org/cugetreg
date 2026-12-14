@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronUp } from '@lucide/svelte';
 
+  import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
   import { cn } from '@cugetreg/utils';
   import type {
     GenEdType,
@@ -11,7 +12,18 @@
   import StudyPlanCourseCard from './study-plan-course-card.svelte';
   import StudyPlanSelectCoursePopover from './study-plan-select-course-popover.svelte';
 
-  type CardColor = 'pink' | 'purple' | 'mint' | 'yellow';
+  type CardColor =
+    | 'pink'
+    | 'purple'
+    | 'mint'
+    | 'yellow'
+    | 'blue'
+    | 'orange'
+    | 'teal'
+    | 'rose'
+    | 'lime'
+    | 'indigo'
+    | 'none';
 
   interface StudyPlanCourse {
     id: string;
@@ -21,6 +33,7 @@
     color?: CardColor;
     removable?: boolean;
     categoryId?: string | null;
+    href?: string;
   }
 
   interface CategoryBadge {
@@ -45,7 +58,6 @@
     preferredFacultyCode?: string;
     categories?: { id: string; name: string }[];
     onAddCourse: (courseNo: string, genEdType: GenEdType) => void;
-    onAddFromCart: () => void;
     onRemoveCourse?: (id: string) => void;
     onLabelCourse?: (itemId: string, categoryId: string | null) => void;
     class?: string;
@@ -63,11 +75,17 @@
     preferredFacultyCode,
     categories = [],
     onAddCourse,
-    onAddFromCart,
     onRemoveCourse,
     onLabelCourse,
     class: className = '',
   }: StudyPlanTermProps = $props();
+
+  const t = useTranslations(
+    defineMessages({
+      th: { totalCredits: 'หน่วยกิตรวม {credit}' },
+      en: { totalCredits: 'Total credits {credit}' },
+    }),
+  );
 </script>
 
 <section
@@ -86,11 +104,8 @@
     <div
       class="flex flex-1 items-center justify-end gap-8 text-[15px] font-medium text-[#324376]"
     >
-      {#each categoryBadges as badge (badge.label)}
-        <p>{badge.label} {badge.current}/{badge.target}</p>
-      {/each}
       <p class="rounded-full bg-white px-4 py-1.5">
-        หน่วยกิตรวม {totalCredits}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
+        {t('totalCredits', { credit: totalCredits })}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
       </p>
       <ChevronUp
         size={20}
@@ -111,6 +126,7 @@
           removable={course.removable}
           onRemove={() => onRemoveCourse?.(course.id)}
           categoryId={course.categoryId}
+          href={course.href}
           {categories}
           onLabelCourse={(categoryId) => onLabelCourse?.(course.id, categoryId)}
         />
@@ -121,7 +137,6 @@
         {semester}
         {preferredFacultyCode}
         onSelectCourse={onAddCourse}
-        onAddFromMainTimetable={onAddFromCart}
       />
     </div>
   {/if}

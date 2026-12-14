@@ -6,18 +6,68 @@
   import toast from 'svelte-french-toast';
 
   import { Button } from '@cugetreg/ui/atoms/button';
+  import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
   import type { Semester } from '@cugetreg/zod-schemas';
 
   import type { PageProps } from './$types';
 
   const { data }: PageProps = $props();
 
-  const SEMESTER_LABEL: Record<Semester, string> = {
-    FIRST: 'เทอม 1',
-    SECOND: 'เทอม 2',
-    SUMMER: 'ภาคฤดูร้อน',
+  const t = useTranslations(
+    defineMessages({
+      th: {
+        calculateGrade: 'คำนวนเกรด',
+        planStudy: 'จัดแผนการเรียน',
+        year: 'ปี {year}',
+        totalCredits: 'หน่วยกิตรวม {credit}',
+        courseCode: 'รหัสวิชา',
+        courseName: 'รายชื่อวิชา',
+        credit: 'หน่วยกิต',
+        grade: 'เกรด',
+        goldMedal: 'ว่าที่เหรียญทอง',
+        honor1: 'เกียรตินิยมอันดับ 1',
+        honor2: 'เกียรตินิยมอันดับ 2',
+        doingWell: 'ทำได้ดี รักษาระดับไว้!',
+        justPassed: 'ผ่านฉิวเฉียด!',
+        keepGoing: 'สู้อีกนิด อย่าเพิ่งถอดใจ!',
+        saveGradeFailed: 'Failed to save grade',
+        semesterFirst: 'เทอม 1',
+        semesterSecond: 'เทอม 2',
+        semesterSummer: 'ภาคฤดูร้อน',
+      },
+      en: {
+        calculateGrade: 'Calculate grade',
+        planStudy: 'Study plan',
+        year: 'Year {year}',
+        totalCredits: 'Total credits {credit}',
+        courseCode: 'Course code',
+        courseName: 'Course name',
+        credit: 'Credit',
+        grade: 'Grade',
+        goldMedal: 'Potential gold medalist',
+        honor1: 'First-class honors',
+        honor2: 'Second-class honors',
+        doingWell: "You're doing well, keep it up!",
+        justPassed: 'Just made it through!',
+        keepGoing: "Hang in there, don't give up!",
+        saveGradeFailed: 'Failed to save grade',
+        semesterFirst: 'Semester 1',
+        semesterSecond: 'Semester 2',
+        semesterSummer: 'Summer',
+      },
+    }),
+  );
+
+  const SEMESTER_LABEL: Record<Semester, () => string> = {
+    FIRST: () => t('semesterFirst'),
+    SECOND: () => t('semesterSecond'),
+    SUMMER: () => t('semesterSummer'),
   };
 
+  // shortcut: scraped course data doesn't reliably say which courses are
+  // LETTER- vs SU-graded, so every course gets the full set of choices
+  // (letter grades + S/U + W) instead of filtering by the course's own
+  // gradingType.
   const GRADE_OPTIONS = [
     { label: 'A', value: '4' },
     { label: 'B+', value: '3.5' },
@@ -27,20 +77,22 @@
     { label: 'D+', value: '1.5' },
     { label: 'D', value: '1' },
     { label: 'F', value: '0' },
+    { label: 'S', value: 'S' },
+    { label: 'U', value: 'U' },
     { label: 'W', value: 'withdrawn' },
   ];
   const UNGRADED = 'ungraded';
   const WITHDRAWN = 'withdrawn';
 
-  // Verbatim from Figma's "GPAX State" frame — exact text per tier, do not reword.
+  // Verbatim from Figma's "GPAX State" frame — exact text per tier, do not reword (Thai).
   function gpaxStateMessage(gpax: number | null): string | null {
     if (gpax === null) return null;
-    if (gpax >= 4) return 'ว่าที่เหรียญทอง';
-    if (gpax >= 3.6) return 'เกียรตินิยมอันดับ 1';
-    if (gpax >= 3.25) return 'เกียรตินิยมอันดับ 2';
-    if (gpax >= 2.5) return 'ทำได้ดี รักษาระดับไว้!';
-    if (gpax >= 2) return 'ผ่านฉิวเฉียด!';
-    return 'สู้อีกนิด อย่าเพิ่งถอดใจ!';
+    if (gpax >= 4) return t('goldMedal');
+    if (gpax >= 3.6) return t('honor1');
+    if (gpax >= 3.25) return t('honor2');
+    if (gpax >= 2.5) return t('doingWell');
+    if (gpax >= 2) return t('justPassed');
+    return t('keepGoing');
   }
 
   // Group terms into rows of 2, matching the side-by-side layout in the design.
@@ -63,23 +115,26 @@
     isGraded: boolean,
     isWithdrawn: boolean,
     expectedGrade: string,
+    nonGradeLetter: 'S' | 'U' | null,
   ) {
     if (isWithdrawn) return WITHDRAWN;
+    if (nonGradeLetter) return nonGradeLetter;
     return isGraded ? String(Number(expectedGrade)) : UNGRADED;
   }
 
   async function updateGrade(itemId: string, raw: string) {
     saving = itemId;
     const isWithdrawn = raw === WITHDRAWN;
-    const isGraded = !isWithdrawn && raw !== UNGRADED;
+    const nonGradeLetter = raw === 'S' || raw === 'U' ? raw : null;
+    const isGraded = !isWithdrawn && !nonGradeLetter && raw !== UNGRADED;
     const expectedGrade = isGraded ? Number(raw) : 0;
     try {
       await api.patch(`/study-plans/${data.planId}/grades`, {
-        items: [{ itemId, isGraded, expectedGrade, isWithdrawn }],
+        items: [{ itemId, isGraded, expectedGrade, isWithdrawn, nonGradeLetter }],
       });
       await invalidateAll();
     } catch {
-      toast.error('Failed to save grade', { position: 'bottom-right' });
+      toast.error(t('saveGradeFailed'), { position: 'bottom-right' });
     } finally {
       saving = null;
     }
@@ -95,17 +150,17 @@
       class="flex items-center gap-2 text-xl font-bold text-black"
     >
       <ChevronLeft size={24} />
-      คำนวนเกรด
+      {t('calculateGrade')}
     </a>
     <a href={`/study-plan?planId=${data.planId}`}>
-      <Button variant="outlined" color="neutral">จัดแผนการเรียน</Button>
+      <Button variant="outlined" color="neutral">{t('planStudy')}</Button>
     </a>
   </div>
 
   <div class="flex flex-col gap-10">
     {#each years as [year, terms] (year)}
       <section class="flex flex-col gap-4">
-        <h2 class="text-2xl font-bold text-black">ปี {year}</h2>
+        <h2 class="text-2xl font-bold text-black">{t('year', { year })}</h2>
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {#each terms as term (term.semester)}
             <div class="flex flex-col rounded-[12px] border border-[#DFEDFD]">
@@ -113,20 +168,20 @@
                 class="flex items-center justify-between bg-[#DFEDFD] px-6 py-4"
               >
                 <h3 class="text-[20px] font-bold text-[#324376]">
-                  {SEMESTER_LABEL[term.semester]}
+                  {SEMESTER_LABEL[term.semester]()}
                 </h3>
                 <span class="rounded-full bg-white px-4 py-1.5 text-[15px]">
-                  หน่วยกิตรวม {term.termCredit}
+                  {t('totalCredits', { credit: term.termCredit })}
                 </span>
               </div>
 
               <table class="w-full text-left text-sm">
                 <thead>
                   <tr class="text-neutral-400">
-                    <th class="px-6 py-2 font-normal">รหัสวิชา</th>
-                    <th class="px-2 py-2 font-normal">รายชื่อวิชา</th>
-                    <th class="px-2 py-2 font-normal">หน่วยกิต</th>
-                    <th class="px-6 py-2 font-normal">เกรด</th>
+                    <th class="px-6 py-2 font-normal">{t('courseCode')}</th>
+                    <th class="px-2 py-2 font-normal">{t('courseName')}</th>
+                    <th class="px-2 py-2 font-normal">{t('credit')}</th>
+                    <th class="px-6 py-2 font-normal">{t('grade')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -144,6 +199,7 @@
                                   item.isGraded,
                                   item.isWithdrawn,
                                   item.expectedGrade,
+                                  item.nonGradeLetter,
                                 ),
                               (v) => updateGrade(item.id, v)
                             }
@@ -185,7 +241,7 @@
       GPAX <span>{data.grades.gpax?.toFixed(2) ?? '-'}</span>
     </p>
     <p class="text-sm text-gray-500">
-      หน่วยกิตรวม {data.grades.totalCredit}
+      {t('totalCredits', { credit: data.grades.totalCredit })}
     </p>
     {#if gpaxStateMessage(data.grades.gpax)}
       <p class="mt-1 text-base font-bold text-[#4A70C6]">

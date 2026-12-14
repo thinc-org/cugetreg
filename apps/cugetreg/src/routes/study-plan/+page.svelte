@@ -7,11 +7,13 @@
   import StudyPlanTerm from '$lib/components/study-plan/study-plan-term.svelte';
   import { studyProgramMapper } from '$lib/mapper';
   import { ALLOWED_ACADEMIC_YEAR } from '$lib/semesterOptions';
+  import { createElementScreenshot } from '$lib/utils/schedule';
 
   import {
     BookMarked,
     Calculator,
     ChevronDown,
+    Download,
     Loader2,
     Menu,
     Minus,
@@ -25,7 +27,7 @@
   import { Button } from '@cugetreg/ui/atoms/button';
   import { Input } from '@cugetreg/ui/atoms/input';
   import { Modal } from '@cugetreg/ui/atoms/modal';
-  import { useLocale } from '@cugetreg/ui/i18n';
+  import { defineMessages, useLocale, useTranslations } from '@cugetreg/ui/i18n';
   import { ConfirmDeleteSchedule } from '@cugetreg/ui/molecules/confirm-delete-schedule';
   import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
   import { ErrorDialog } from '@cugetreg/ui/molecules/error-dialog';
@@ -48,6 +50,153 @@
 
   const locale = useLocale();
 
+  const t = useTranslations(
+    defineMessages({
+      th: {
+        menu: 'เมนู',
+        credits: 'หน่วยกิต',
+        favoriteCourses: 'วิชาที่ถูกใจ',
+        planningBanner: 'คุณกำลังจัดแผนการเรียน...',
+        checkSemesterWarning: 'โปรดตรวจสอบภาคการศึกษาก่อนเพิ่มรายวิชา',
+        planStudy: 'จัดแผนการเรียน',
+        calculateGrade: 'คำนวณเกรด',
+        facultyLabel: 'คณะ',
+        saveImage: 'บันทึกภาพ',
+        addPlan: 'เพิ่มแผนการเรียน',
+        deletePlan: 'ลบแผนการเรียน',
+        noPlanYet: 'ยังไม่มีแผนการเรียน',
+        createPlan: 'สร้างแผนการเรียน',
+        yearLabel: 'ปี {year} ปีการศึกษา {academicYear}',
+        addTerm: 'เพิ่มเทอม',
+        removeLastTerm: 'ลบเทอมล่าสุด',
+        semesterFirst: 'เทอม 1',
+        semesterSecond: 'เทอม 2',
+        semesterSummer: 'ภาคฤดูร้อน',
+        createPlanHeading: 'วางแผนการเรียนในแบบของคุณ',
+        createPlanDescription:
+          'จัดตารางวิชาที่อยากเรียนล่วงหน้าตลอดหลักสูตร ติดตามหน่วยกิต และคำนวณเกรดเพื่อวางแผนสู่เป้าหมายของคุณ',
+        createPlanTitle: 'สร้างแผนการเรียน',
+        planNameLabel: 'ชื่อแผนการเรียน',
+        planNamePlaceholder: 'เช่น แผนการเรียน 1',
+        planKindLabel: 'รูปแบบ',
+        planKindCurriculum: 'ตามหลักสูตร',
+        planKindCustom: 'กำหนดเอง',
+        studyProgramLabel: 'ระบบการศึกษา',
+        pleaseSelectProgramFirst: 'กรุณาเลือกระบบการศึกษาก่อน',
+        selectFaculty: 'เลือกคณะ',
+        curriculumLabel: 'หลักสูตร',
+        selectCurriculum: 'เลือกหลักสูตร',
+        noCurriculumInFaculty: 'ยังไม่มีหลักสูตรให้เลือกในคณะนี้',
+        departmentLabel: 'สาขา',
+        departmentPlaceholder: 'เช่น วิศวกรรมคอมพิวเตอร์',
+        totalCreditLabel: 'หน่วยกิตรวม',
+        addCategoriesLaterHint: 'เพิ่มหมวดหน่วยกิตอื่น ๆ ได้ภายหลังจากสร้างแผนแล้ว',
+        cancel: 'ยกเลิก',
+        deletePlanTitle: 'ลบแผนการเรียน',
+        deletePlanQuestion: 'คุณต้องการลบแผนการเรียน',
+        deletePlanConfirm: 'ลบแผน',
+        deleteGenericQuestion: 'คุณต้องการลบ',
+        deleteGenericConfirm: 'ลบ',
+        deleteItemTitle: 'ลบรายวิชา',
+        deleteFavoriteTitle: 'ลบวิชาที่ถูกใจ',
+        deleteCategoryTitle: 'ลบหมวดหน่วยกิต',
+        newCategoryPlaceholder: 'ชื่อหมวดใหม่',
+        addCategory: '+ เพิ่มหมวด',
+        confirm: 'ยืนยัน',
+        edit: 'แก้ไข',
+        loading: 'กำลังโหลด...',
+        noFavoriteCourses: 'ยังไม่มีวิชาที่ถูกใจในภาคการศึกษานี้',
+        delete: 'ลบ',
+        errAddTerm: 'ไม่สามารถเพิ่มเทอมได้ กรุณาลองใหม่อีกครั้ง',
+        errRemoveTermNotEmpty:
+          'ไม่สามารถลบเทอมนี้ได้ เนื่องจากยังมีรายวิชาอยู่ในเทอมนี้',
+        errRemoveTerm: 'ไม่สามารถลบเทอมได้ กรุณาลองใหม่อีกครั้ง',
+        errRenamePlan: 'ไม่สามารถแก้ไขชื่อแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
+        errDeletePlan: 'ไม่สามารถลบแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
+        errRemoveItem: 'ไม่สามารถลบรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
+        errLabelCourse: 'ไม่สามารถระบุหมวดวิชาได้ กรุณาลองใหม่อีกครั้ง',
+        errCourseAlreadyInPlan: 'วิชานี้อยู่ในแผนการเรียนแล้ว',
+        errAddCourse: 'ไม่สามารถเพิ่มรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
+        errUnfavorite: 'ไม่สามารถนำออกจากรายการโปรดได้ กรุณาลองใหม่อีกครั้ง',
+        errSaveCredits: 'ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
+        errAddCategory: 'ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
+        errDeleteCategory: 'ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
+        errCreatePlan: 'ไม่สามารถสร้างแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
+      },
+      en: {
+        menu: 'Menu',
+        credits: 'Credits',
+        favoriteCourses: 'Favorite courses',
+        planningBanner: 'You are planning...',
+        checkSemesterWarning: 'Please check the semester before adding a course',
+        planStudy: 'Study plan',
+        calculateGrade: 'Calculate grade',
+        facultyLabel: 'Faculty',
+        saveImage: 'Save image',
+        addPlan: 'Add plan',
+        deletePlan: 'Delete plan',
+        noPlanYet: 'No study plan yet',
+        createPlan: 'Create study plan',
+        yearLabel: 'Year {year}, Academic year {academicYear}',
+        addTerm: 'Add term',
+        removeLastTerm: 'Remove last term',
+        semesterFirst: 'Semester 1',
+        semesterSecond: 'Semester 2',
+        semesterSummer: 'Summer',
+        createPlanHeading: 'Plan your own study path',
+        createPlanDescription:
+          'Schedule the courses you want to take throughout your curriculum, track your credit progress, and calculate your grades toward your study goals.',
+        createPlanTitle: 'Create study plan',
+        planNameLabel: 'Plan name',
+        planNamePlaceholder: 'e.g. Plan 1',
+        planKindLabel: 'Type',
+        planKindCurriculum: 'By curriculum',
+        planKindCustom: 'Custom',
+        studyProgramLabel: 'Study program',
+        pleaseSelectProgramFirst: 'Please select a study program first',
+        selectFaculty: 'Select faculty',
+        curriculumLabel: 'Curriculum',
+        selectCurriculum: 'Select curriculum',
+        noCurriculumInFaculty: 'No curriculum available for this faculty yet',
+        departmentLabel: 'Department',
+        departmentPlaceholder: 'e.g. Computer Engineering',
+        totalCreditLabel: 'Total credits',
+        addCategoriesLaterHint: 'You can add more credit categories after creating the plan',
+        cancel: 'Cancel',
+        deletePlanTitle: 'Delete plan',
+        deletePlanQuestion: 'Do you want to delete the plan',
+        deletePlanConfirm: 'Delete plan',
+        deleteGenericQuestion: 'Do you want to delete',
+        deleteGenericConfirm: 'Delete',
+        deleteItemTitle: 'Delete course',
+        deleteFavoriteTitle: 'Delete favorite course',
+        deleteCategoryTitle: 'Delete credit category',
+        newCategoryPlaceholder: 'New category name',
+        addCategory: '+ Add category',
+        confirm: 'Confirm',
+        edit: 'Edit',
+        loading: 'Loading...',
+        noFavoriteCourses: 'No favorite courses for this semester yet',
+        delete: 'Delete',
+        errAddTerm: 'Could not add term. Please try again.',
+        errRemoveTermNotEmpty:
+          'Could not remove this term because it still has courses in it.',
+        errRemoveTerm: 'Could not remove term. Please try again.',
+        errRenamePlan: 'Could not rename the plan. Please try again.',
+        errDeletePlan: 'Could not delete the plan. Please try again.',
+        errRemoveItem: 'Could not remove the course. Please try again.',
+        errLabelCourse: 'Could not set the course category. Please try again.',
+        errCourseAlreadyInPlan: 'This course is already in the plan.',
+        errAddCourse: 'Could not add the course. Please try again.',
+        errUnfavorite: 'Could not remove from favorites. Please try again.',
+        errSaveCredits: 'Could not save credit targets. Please try again.',
+        errAddCategory: 'Could not add credit category. Please try again.',
+        errDeleteCategory: 'Could not delete credit category. Please try again.',
+        errCreatePlan: 'Could not create the plan. Please try again.',
+      },
+    }),
+  );
+
   let errorDialogOpen = $state(false);
   let errorMessage = $state('');
   function showError(message: string) {
@@ -55,26 +204,36 @@
     errorDialogOpen = true;
   }
 
-  // The plan's own faculty/department (curriculum-based plans show the curriculum's,
+  // The plan's own faculty (curriculum-based plans show the curriculum's,
   // custom plans show what was set at creation) — falls back to the user's own profile
   // only when no plan is selected yet.
   const planFaculty = $derived(
     FACULTIES[(data.detail?.plan.faculty ?? data.user.faculty) as FacultyId] ??
       UNKNOWN_FACULTY,
   );
-  const planDepartment = $derived(
-    data.detail?.plan.department ?? data.user.department ?? '-',
-  );
 
   // --- real study plans -------------------------------------------------------
   const STUDY_PROGRAMS: StudyProgram[] = ['T', 'I', 'S'];
-  const SEMESTER_LABEL: Record<Semester, string> = {
-    FIRST: 'เทอม 1',
-    SECOND: 'เทอม 2',
-    SUMMER: 'ภาคฤดูร้อน',
+  const SEMESTER_LABEL: Record<Semester, () => string> = {
+    FIRST: () => t('semesterFirst'),
+    SECOND: () => t('semesterSecond'),
+    SUMMER: () => t('semesterSummer'),
   };
   const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
-  const CARD_COLORS = ['pink', 'purple', 'mint', 'yellow'] as const;
+  // 10 colours so plans with many categories don't wrap back around and
+  // reuse the same colour for unrelated categories.
+  const CARD_COLORS = [
+    'pink',
+    'purple',
+    'mint',
+    'yellow',
+    'blue',
+    'orange',
+    'teal',
+    'rose',
+    'lime',
+    'indigo',
+  ] as const;
   // Matches each CardColor's actual border hex in study-plan-course-card.svelte —
   // keeping both arrays in the same order is what makes the sidebar's credit-progress
   // bar colour match the course cards in that category.
@@ -83,6 +242,12 @@
     purple: '#8170F1',
     mint: '#2BD6AD',
     yellow: '#E39600',
+    blue: '#2B7FD6',
+    orange: '#E35600',
+    teal: '#0E9488',
+    rose: '#E0266E',
+    lime: '#6B9E00',
+    indigo: '#4F46E5',
   };
   const TOTAL_CATEGORY_COLOR = '#4A70C6';
 
@@ -95,9 +260,11 @@
     return nonTotal.findIndex((c) => c.id === categoryId);
   }
 
-  function colorForCategory(categoryId: string | null) {
+  function colorForCategory(
+    categoryId: string | null,
+  ): (typeof CARD_COLORS)[number] | 'none' {
     const idx = categoryColorIndex(categoryId);
-    return idx === -1 ? CARD_COLORS[0] : CARD_COLORS[idx % CARD_COLORS.length];
+    return idx === -1 ? 'none' : CARD_COLORS[idx % CARD_COLORS.length];
   }
 
   // The first 2 digits of a Chula student id are the (2-digit Buddhist Era)
@@ -155,6 +322,7 @@
   );
 
   const years = $derived.by(() => {
+    if (!data.detail) return [];
     const items = data.detail?.items ?? [];
     const categories = data.detail?.categories ?? [];
     const creditTargets = data.detail?.creditTargets ?? [];
@@ -192,7 +360,7 @@
             });
           return {
             semester,
-            TermName: SEMESTER_LABEL[semester],
+            TermName: SEMESTER_LABEL[semester](),
             hasItems: termItems.length > 0,
             categoryBadges,
             totalCredits: termItems.reduce(
@@ -205,10 +373,13 @@
               CourseName: i.course.abbrName,
               CourseCredit: Number(i.course.credit || 0),
               color: colorForCategory(i.categoryId),
-              // Courses the curriculum requires are locked; only the student's
-              // own additions (no requirementId) can be removed.
-              removable: !i.requirementId,
+              removable: true,
               categoryId: i.categoryId,
+              href: `/course-page/${i.courseNo}?${new URLSearchParams({
+                studyProgram: data.detail?.plan.studyProgram ?? '',
+                academicYear: String(academicYearForYear(year)),
+                semester,
+              }).toString()}`,
             })),
           };
         }),
@@ -226,7 +397,7 @@
       await api.post(`/study-plans/${planId}/terms`);
       await invalidateAll();
     } catch {
-      showError('ไม่สามารถเพิ่มเทอมได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errAddTerm'));
     } finally {
       changingTermCount = false;
     }
@@ -247,8 +418,8 @@
         .response?.data?.error;
       showError(
         code === 'TERM_NOT_EMPTY'
-          ? 'ไม่สามารถลบเทอมนี้ได้ เนื่องจากยังมีรายวิชาอยู่ในเทอมนี้'
-          : 'ไม่สามารถลบเทอมได้ กรุณาลองใหม่อีกครั้ง',
+          ? t('errRemoveTermNotEmpty')
+          : t('errRemoveTerm'),
       );
     } finally {
       changingTermCount = false;
@@ -275,7 +446,7 @@
       showRenamePlanModal = false;
       await invalidateAll();
     } catch {
-      showError('ไม่สามารถแก้ไขชื่อแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errRenamePlan'));
     } finally {
       renamingPlan = false;
     }
@@ -292,7 +463,7 @@
       // server picks the next default/first plan (or the empty state).
       await goto('/study-plan', { invalidateAll: true });
     } catch {
-      showError('ไม่สามารถลบแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errDeletePlan'));
     } finally {
       deletingPlan = false;
     }
@@ -364,7 +535,7 @@
       creating = false;
       await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
     } catch {
-      showError('ไม่สามารถสร้างแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errCreatePlan'));
     } finally {
       submitting = false;
     }
@@ -379,9 +550,9 @@
   } | null>(null);
 
   function confirmDeleteTitle(kind: 'item' | 'favorite' | 'category') {
-    if (kind === 'item') return 'ลบรายวิชา';
-    if (kind === 'favorite') return 'ลบวิชาที่ถูกใจ';
-    return 'ลบหมวดหน่วยกิต';
+    if (kind === 'item') return t('deleteItemTitle');
+    if (kind === 'favorite') return t('deleteFavoriteTitle');
+    return t('deleteCategoryTitle');
   }
 
   async function handleConfirmDelete() {
@@ -395,8 +566,7 @@
 
   function requestRemoveItem(itemId: string) {
     const name =
-      data.detail?.items.find((i) => i.id === itemId)?.course.courseNameTh ??
-      '';
+      data.detail?.items.find((i) => i.id === itemId)?.course.abbrName ?? '';
     confirmDelete = { kind: 'item', id: itemId, name };
   }
 
@@ -419,14 +589,8 @@
     try {
       await api.delete(`/study-plans/${planId}/items/${itemId}`);
       await invalidateAll();
-    } catch (err) {
-      const code = (err as { response?: { data?: { error?: string } } })
-        .response?.data?.error;
-      showError(
-        code === 'ITEM_REQUIRED_BY_CURRICULUM'
-          ? 'วิชานี้เป็นวิชาบังคับตามหลักสูตร ไม่สามารถลบออกได้'
-          : 'ไม่สามารถลบรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
-      );
+    } catch {
+      showError(t('errRemoveItem'));
     } finally {
       removing = false;
     }
@@ -441,7 +605,7 @@
       });
       await invalidateAll();
     } catch {
-      showError('ไม่สามารถระบุหมวดวิชาได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errLabelCourse'));
     }
   }
 
@@ -472,44 +636,11 @@
         .response?.data?.error;
       showError(
         code === 'COURSE_ALREADY_IN_PLAN'
-          ? 'วิชานี้อยู่ในแผนการเรียนแล้ว'
-          : 'ไม่สามารถเพิ่มรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
+          ? t('errCourseAlreadyInPlan')
+          : t('errAddCourse'),
       );
     } finally {
       addingCourse = false;
-    }
-  }
-
-  let importingFromCart = $state(false);
-
-  // Imports every course the user's real schedule has for this semester —
-  // shortcut: no per-course picker yet, so it's all-or-nothing; upgrade to a
-  // checklist if students need to import only some of them. Lands
-  // uncategorized, same as any other student-added course.
-  async function addFromCart(yearOfStudy: number, semester: Semester) {
-    const planId = data.detail?.plan.id;
-    if (!planId || importingFromCart) return;
-    importingFromCart = true;
-    try {
-      const candidatesRes = await api.get(
-        `/study-plans/${planId}/cart-candidates`,
-        { params: { semester } },
-      );
-      const candidates = candidatesRes.data.data as { cartItemId: string }[];
-      if (candidates.length === 0) {
-        showError('ไม่พบรายวิชาที่ตรงกันในตารางเรียนหลักของคุณ');
-        return;
-      }
-      await api.post(`/study-plans/${planId}/items/from-cart`, {
-        yearOfStudy,
-        semester,
-        cartItemIds: candidates.map((c) => c.cartItemId),
-      });
-      await invalidateAll();
-    } catch {
-      showError('ไม่สามารถนำเข้าจากตารางเรียนหลักได้ กรุณาลองใหม่อีกครั้ง');
-    } finally {
-      importingFromCart = false;
     }
   }
 
@@ -531,31 +662,33 @@
   let favorites = $state<FavoriteApiCourse[]>([]);
   let favoritesLoading = $state(false);
 
-  // shortcut: GET /courses/favorite requires a single (academicYear, semester)
-  // to match against course offerings — there's no "any term" mode — so this
-  // pools the user's favourites by querying every real semester for the
-  // latest catalog year and merging. studyProgram stays scoped to the plan's
-  // own — a course from a different study program could never be added to
-  // this plan anyway (addPlanItem looks courses up by the plan's own
-  // studyProgram), so there's nothing to pool there.
+  // shortcut: GET /courses/favorite requires a single (academicYear, semester,
+  // studyProgram) to match against course offerings — there's no "any term"
+  // mode — so this pools the user's favourites by querying every real semester
+  // for the latest catalog year and merging. studyProgram stays scoped to the
+  // plan's own when a plan is selected — a course from a different study
+  // program could never be added to this plan anyway (addPlanItem looks
+  // courses up by the plan's own studyProgram). With no plan yet (nothing to
+  // scope to), pool across every study program instead so favourites still
+  // show up before the student has created their first plan.
   async function loadFavorites() {
-    const studyProgram = data.detail?.plan.studyProgram;
-    if (!studyProgram) {
-      favorites = [];
-      return;
-    }
+    const studyPrograms = data.detail?.plan.studyProgram
+      ? [data.detail.plan.studyProgram]
+      : STUDY_PROGRAMS;
     const academicYear =
       ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
     favoritesLoading = true;
     try {
       const results = await Promise.all(
-        TERMS.map((semester) =>
-          api
-            .get('/courses/favorite', {
-              params: { academicYear, semester, studyProgram },
-            })
-            .then((res) => res.data.courses as FavoriteApiCourse[])
-            .catch(() => [] as FavoriteApiCourse[]),
+        studyPrograms.flatMap((studyProgram) =>
+          TERMS.map((semester) =>
+            api
+              .get('/courses/favorite', {
+                params: { academicYear, semester, studyProgram },
+              })
+              .then((res) => res.data.courses as FavoriteApiCourse[])
+              .catch(() => [] as FavoriteApiCourse[]),
+          ),
         ),
       );
       const seenCourseNos: string[] = [];
@@ -589,8 +722,17 @@
       await api.delete(`/courses/${courseNo}/favorite`);
       await loadFavorites();
     } catch {
-      showError('ไม่สามารถนำออกจากรายการโปรดได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errUnfavorite'));
     }
+  }
+
+  let planContentDiv = $state<HTMLElement | undefined>();
+  function handlePlanScreenshot() {
+    createElementScreenshot(
+      `${data.detail?.plan.name ?? 'study_plan'}`,
+      planContentDiv,
+      { ignoreClass: 'study-plan-screenshot-ignore' },
+    );
   }
 
   let sidebarExpanded = $state(true);
@@ -695,14 +837,6 @@
     editingCredits = true;
   }
 
-  // Every other action on this page saves immediately (no local draft) except
-  // the credit-edit form, so "reset" discards that draft and reloads the
-  // plan from the server.
-  function resetChanges() {
-    editingCredits = false;
-    void invalidateAll();
-  }
-
   async function saveCredits() {
     const planId = data.detail?.plan.id;
     if (!planId || savingCredits) return;
@@ -733,7 +867,7 @@
       editingCredits = false;
       await invalidateAll();
     } catch {
-      showError('ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errSaveCredits'));
     } finally {
       savingCredits = false;
     }
@@ -759,7 +893,7 @@
       // (and its default target) shows up instead of a blank row.
       openEditCredits();
     } catch {
-      showError('ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errAddCategory'));
     } finally {
       addingCategory = false;
     }
@@ -772,7 +906,7 @@
       await api.delete(`/study-plans/${planId}/categories/${categoryId}`);
       await invalidateAll();
     } catch {
-      showError('ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง');
+      showError(t('errDeleteCategory'));
     }
   }
 </script>
@@ -793,7 +927,7 @@
               onclick={toggleSidebar}
               isActive={sidebarExpanded && activePanel === 'sidebar'}
               size="lg"
-              tooltipContent="เมนู"
+              tooltipContent={t('menu')}
               class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
             >
               <Menu size="20" strokeWidth={2.5} />
@@ -806,7 +940,7 @@
               onclick={focusCredit}
               isActive={activePanel === 'credit_only'}
               size="lg"
-              tooltipContent="หน่วยกิต"
+              tooltipContent={t('credits')}
               class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
             >
               <Calculator size="20" strokeWidth={2.5} />
@@ -819,7 +953,7 @@
               onclick={focusFavorite}
               isActive={activePanel === 'favorite_only'}
               size="lg"
-              tooltipContent="วิชาที่ถูกใจ"
+              tooltipContent={t('favoriteCourses')}
               class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
             >
               <BookMarked size="20" strokeWidth={2.5} />
@@ -832,7 +966,7 @@
         {#if expanded}
           <div class="mb-6 flex flex-col gap-2 px-2 pt-5">
             <span class="text-sm text-neutral-500">
-              คุณกำลังจัดแผนการเรียน...
+              {t('planningBanner')}
             </span>
             <div class="flex gap-2">
               <select
@@ -860,7 +994,7 @@
             class="mb-6 flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
           >
             <TriangleAlert size={16} class="mt-0.5 shrink-0" />
-            <span>โปรดตรวจสอบภาคการศึกษาก่อนเพิ่มรายวิชา</span>
+            <span>{t('checkSemesterWarning')}</span>
           </div>
           <hr class="mb-6 border-t border-neutral-100" />
 
@@ -869,43 +1003,41 @@
         {/if}
       {/snippet}
 
-      <div class="flex min-h-full flex-col gap-8 bg-white px-6 py-8 md:px-12">
-        <div class="flex flex-col gap-4">
+      <div class="flex min-h-full flex-col gap-4 bg-white px-6 py-5 md:px-12">
+        <div class="flex flex-col gap-3">
           <div class="flex flex-row justify-between gap-6">
-            <h1 class="text-3xl font-bold text-black">จัดแผนการเรียน</h1>
+            <h1 class="text-3xl font-bold text-black">{t('planStudy')}</h1>
 
             <div class="flex flex-wrap gap-3">
-              <Button
-                variant="outlined"
-                color="neutral"
-                class="text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
-                onclick={resetChanges}
-              >
-                คืนค่าเดิม
-              </Button>
               {#if data.detail}
                 <Button
                   class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
                   onclick={() =>
                     goto(`/study-plan/grades?planId=${data.detail?.plan.id}`)}
                 >
-                  คำนวนเกรด
+                  {t('calculateGrade')}
                 </Button>
               {/if}
             </div>
           </div>
 
-          <div class="flex w-full flex-row items-center justify-between gap-6">
-            <div
-              class="flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px] text-black"
-            >
-              <p class="shrink-0">คณะ{planFaculty.th}</p>
-              <p class="min-w-0 truncate" title={planDepartment}>
-                สาขา{planDepartment}
-              </p>
-            </div>
-            {#if data.detail}
-              <div class="flex shrink-0 items-center">
+          {#if data.detail}
+            <div class="flex w-full flex-row items-center justify-between gap-6">
+              <div
+                class="flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px] text-black"
+              >
+                <p class="shrink-0">{planFaculty.th}</p>
+              </div>
+              <div class="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="outlined"
+                  color="neutral"
+                  class="m-0 gap-2"
+                  onclick={handlePlanScreenshot}
+                >
+                  <Download size={18} strokeWidth={2.5} />
+                  {t('saveImage')}
+                </Button>
                 <EditSchedule
                   class="gap-2 lg:gap-0"
                   bind:currentScheduleId={
@@ -918,36 +1050,37 @@
                   onAddSchedule={openCreate}
                   onRename={() => (showRenamePlanModal = true)}
                   onDelete={() => (showDeletePlanModal = true)}
-                  addScheduleLabel="เพิ่มแผนการเรียน"
-                  deleteLabel="ลบแผนการเรียน"
+                  addScheduleLabel={t('addPlan')}
+                  deleteLabel={t('deletePlan')}
                 />
               </div>
-            {/if}
-          </div>
+            </div>
+          {/if}
         </div>
 
-        {#if creating && data.plans.length === 0}
+        {#if data.plans.length === 0}
           {@render CreatePlanForm(true)}
         {:else if !data.detail}
           <div
             class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
           >
-            <p>ยังไม่มีแผนการเรียน</p>
+            <p>{t('noPlanYet')}</p>
             <Button
               class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
               onclick={openCreate}
             >
-              สร้างแผนการเรียน
+              {t('createPlan')}
             </Button>
           </div>
         {:else}
-          <div class="flex flex-col gap-10">
+          <div class="flex flex-col gap-10" bind:this={planContentDiv}>
             {#each years as studyYear (studyYear.year)}
               <section class="flex flex-col gap-4">
                 <h2 class="text-2xl font-bold text-black">
-                  ปี {studyYear.year} ปีการศึกษา {academicYearForYear(
-                    studyYear.year,
-                  )}
+                  {t('yearLabel', {
+                    year: studyYear.year,
+                    academicYear: academicYearForYear(studyYear.year),
+                  })}
                 </h2>
                 <div class="flex flex-col gap-6">
                   {#each studyYear.terms as term (term.TermName)}
@@ -968,8 +1101,6 @@
                           courseNo,
                           genEdType,
                         )}
-                      onAddFromCart={() =>
-                        addFromCart(studyYear.year, term.semester)}
                       onRemoveCourse={requestRemoveItem}
                       onLabelCourse={labelCourse}
                     />
@@ -985,7 +1116,7 @@
                 class="flex flex-1 items-center justify-between rounded-[12px] border border-[#DFEDFD] bg-[#DFEDFD] px-8 py-5 text-[18px] font-bold text-[#324376] disabled:opacity-50"
                 onclick={addTerm}
               >
-                เพิ่มเทอม
+                {t('addTerm')}
                 <Plus size={24} strokeWidth={3} />
               </button>
               {#if lastExtraSlot}
@@ -995,7 +1126,7 @@
                   class="flex flex-1 items-center justify-between rounded-[12px] border border-red-200 bg-red-50 px-8 py-5 text-[18px] font-bold text-red-600 disabled:opacity-50"
                   onclick={removeTerm}
                 >
-                  ลบเทอมล่าสุด
+                  {t('removeLastTerm')}
                   <Minus size={24} strokeWidth={3} />
                 </button>
               {/if}
@@ -1049,9 +1180,9 @@
   >
     <ConfirmDeleteSchedule
       scheduleName={data.detail?.plan.name}
-      title="ลบแผนการเรียน"
-      question="คุณต้องการลบแผนการเรียน"
-      confirmLabel="ลบแผน"
+      title={t('deletePlanTitle')}
+      question={t('deletePlanQuestion')}
+      confirmLabel={t('deletePlanConfirm')}
       onCancel={() => (showDeletePlanModal = false)}
       onConfirm={deletePlan}
     />
@@ -1073,8 +1204,8 @@
       <ConfirmDeleteSchedule
         scheduleName={confirmDelete.name}
         title={confirmDeleteTitle(confirmDelete.kind)}
-        question="คุณต้องการลบ"
-        confirmLabel="ลบ"
+        question={t('deleteGenericQuestion')}
+        confirmLabel={t('deleteGenericConfirm')}
         onCancel={() => (confirmDelete = null)}
         onConfirm={handleConfirmDelete}
       />
@@ -1091,23 +1222,23 @@
     {#if fullPage}
       <BookMarked size={48} class="text-[#4A70C6]" />
       <div class="text-center">
-        <h2 class="text-xl font-bold text-black">วางแผนการเรียนในแบบของคุณ</h2>
+        <h2 class="text-xl font-bold text-black">{t('createPlanHeading')}</h2>
         <p class="mt-1 text-sm text-gray-500">
-          จัดตารางวิชาที่อยากเรียนล่วงหน้าได้ตลอดหลักสูตร
-          ติดตามความคืบหน้าของหน่วยกิต พร้อมคำนวณเกรดเพื่อวางแผนไปสู่
-          เป้าหมายการเรียนของคุณ
+          {t('createPlanDescription')}
         </p>
       </div>
     {:else}
-      <h2 class="self-start text-xl font-bold text-black">สร้างแผนการเรียน</h2>
+      <h2 class="self-start text-xl font-bold text-black">
+        {t('createPlanTitle')}
+      </h2>
     {/if}
 
     <label class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">ชื่อแผนการเรียน</span>
+      <span class="text-sm text-[#353745]">{t('planNameLabel')}</span>
       <Input
         bind:value={newName}
         maxlength={30}
-        placeholder="เช่น แผนการเรียน 1"
+        placeholder={t('planNamePlaceholder')}
       />
       <span class="self-end text-xs text-gray-400">
         {newName.length}/30
@@ -1115,7 +1246,7 @@
     </label>
 
     <div class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">รูปแบบ</span>
+      <span class="text-sm text-[#353745]">{t('planKindLabel')}</span>
       <div class="flex gap-3">
         <Button
           variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
@@ -1125,7 +1256,7 @@
             : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
           onclick={() => (planKind = 'curriculum')}
         >
-          ตามหลักสูตร
+          {t('planKindCurriculum')}
         </Button>
         <Button
           variant={planKind === 'custom' ? 'solid' : 'outlined'}
@@ -1135,13 +1266,13 @@
             : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
           onclick={() => (planKind = 'custom')}
         >
-          กำหนดเอง
+          {t('planKindCustom')}
         </Button>
       </div>
     </div>
 
     <div class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">ระบบการศึกษา</span>
+      <span class="text-sm text-[#353745]">{t('studyProgramLabel')}</span>
       <div class="flex gap-3">
         {#each STUDY_PROGRAMS as program (program)}
           <Button
@@ -1164,16 +1295,16 @@
 
     {#if planKind === 'curriculum'}
       {#if !newProgram}
-        <p class="text-xs text-gray-400">กรุณาเลือกระบบการศึกษาก่อน</p>
+        <p class="text-xs text-gray-400">{t('pleaseSelectProgramFirst')}</p>
       {:else}
         <label class="flex w-full flex-col gap-2">
-          <span class="text-sm text-[#353745]">คณะ</span>
+          <span class="text-sm text-[#353745]">{t('facultyLabel')}</span>
           <select
             bind:value={newFaculty}
             onchange={() => (newCurriculumId = '')}
             class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
           >
-            <option value="" disabled>เลือกคณะ</option>
+            <option value="" disabled>{t('selectFaculty')}</option>
             {#each facultyOptions as code (code)}
               <option value={code}>
                 {FACULTIES[code as FacultyId]?.th ?? code}
@@ -1185,28 +1316,28 @@
 
       {#if newFaculty && curriculaInFaculty.length > 0}
         <label class="flex w-full flex-col gap-2">
-          <span class="text-sm text-[#353745]">หลักสูตร</span>
+          <span class="text-sm text-[#353745]">{t('curriculumLabel')}</span>
           <select
             bind:value={newCurriculumId}
             class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
           >
-            <option value="" disabled>เลือกหลักสูตร</option>
+            <option value="" disabled>{t('selectCurriculum')}</option>
             {#each curriculaInFaculty as c (c.id)}
               <option value={c.id}>{c.name}</option>
             {/each}
           </select>
         </label>
       {:else if newFaculty}
-        <p class="text-xs text-gray-400">ยังไม่มีหลักสูตรให้เลือกในคณะนี้</p>
+        <p class="text-xs text-gray-400">{t('noCurriculumInFaculty')}</p>
       {/if}
     {:else}
       <label class="flex w-full flex-col gap-2">
-        <span class="text-sm text-[#353745]">คณะ</span>
+        <span class="text-sm text-[#353745]">{t('facultyLabel')}</span>
         <select
           bind:value={newCustomFaculty}
           class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
         >
-          <option value="" disabled>เลือกคณะ</option>
+          <option value="" disabled>{t('selectFaculty')}</option>
           {#each Object.keys(FACULTIES) as code (code)}
             <option value={code}>
               {FACULTIES[code as FacultyId]?.th ?? code}
@@ -1216,15 +1347,15 @@
       </label>
 
       <label class="flex w-full flex-col gap-2">
-        <span class="text-sm text-[#353745]">สาขา</span>
+        <span class="text-sm text-[#353745]">{t('departmentLabel')}</span>
         <Input
           bind:value={newCustomDepartment}
-          placeholder="เช่น วิศวกรรมคอมพิวเตอร์"
+          placeholder={t('departmentPlaceholder')}
         />
       </label>
 
       <label class="flex w-full items-center justify-between gap-3">
-        <span class="text-sm text-[#353745]">หน่วยกิตรวม</span>
+        <span class="text-sm text-[#353745]">{t('totalCreditLabel')}</span>
         <Input
           type="number"
           min="0"
@@ -1233,7 +1364,7 @@
         />
       </label>
       <p class="text-xs text-gray-400">
-        เพิ่มหมวดหน่วยกิตอื่น ๆ ได้ภายหลังจากสร้างแผนแล้ว
+        {t('addCategoriesLaterHint')}
       </p>
     {/if}
 
@@ -1245,7 +1376,7 @@
           class="flex-1"
           onclick={() => (creating = false)}
         >
-          ยกเลิก
+          {t('cancel')}
         </Button>
       {/if}
       <Button
@@ -1253,7 +1384,7 @@
         disabled={!createReady || submitting}
         onclick={createPlan}
       >
-        สร้างแผนการเรียน
+        {t('createPlan')}
       </Button>
     </div>
   </div>
@@ -1267,7 +1398,7 @@
         aria-expanded={isCreditOpen}
         class="mb-4 flex w-full items-center justify-between"
       >
-        <h2 class="text-on-surface text-lg/[20px] font-medium">หน่วยกิต</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('credits')}</h2>
         <ChevronDown
           size={20}
           class="text-gray-400 transition-transform duration-200 {isCreditOpen
@@ -1277,7 +1408,7 @@
       </button>
     {:else}
       <div class="mb-4 flex w-full items-center justify-between">
-        <h2 class="text-on-surface text-lg/[20px] font-medium">หน่วยกิต</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('credits')}</h2>
       </div>
     {/if}
     {#if !collapsible || isCreditOpen}
@@ -1316,7 +1447,7 @@
                     onclick={() =>
                       requestDeleteCategory(item.categoryId, item.label)}
                   >
-                    ลบ
+                    {t('delete')}
                   </button>
                 {/if}
               </div>
@@ -1334,7 +1465,7 @@
             <div class="flex items-center gap-2 text-sm">
               <input
                 bind:value={newCategoryName}
-                placeholder="ชื่อหมวดใหม่"
+                placeholder={t('newCategoryPlaceholder')}
                 class="min-w-0 flex-1 rounded border border-neutral-300 px-2 py-1 text-sm"
               />
               <input
@@ -1349,7 +1480,7 @@
                 class="text-xs text-[#4A70C6] hover:underline disabled:opacity-50"
                 onclick={addCategory}
               >
-                + เพิ่มหมวด
+                {t('addCategory')}
               </button>
             </div>
           {/if}
@@ -1362,7 +1493,7 @@
               data.detail &&
               goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
           >
-            คำนวณเกรด
+            {t('calculateGrade')}
           </Button>
           {#if editingCredits}
             <Button
@@ -1370,7 +1501,7 @@
               disabled={savingCredits}
               onclick={saveCredits}
             >
-              ยืนยัน
+              {t('confirm')}
             </Button>
           {:else}
             <Button
@@ -1380,7 +1511,7 @@
               disabled={creditProgress.length === 0}
               onclick={openEditCredits}
             >
-              แก้ไข
+              {t('edit')}
             </Button>
           {/if}
         </div>
@@ -1398,7 +1529,7 @@
         aria-expanded={isFavoriteOpen}
         class="mb-4 flex w-full items-center justify-between"
       >
-        <h2 class="text-on-surface text-lg/[20px] font-medium">วิชาที่ถูกใจ</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('favoriteCourses')}</h2>
         <ChevronDown
           size={20}
           class="text-gray-400 transition-transform duration-200 {isFavoriteOpen
@@ -1408,7 +1539,9 @@
       </button>
     {:else}
       <div class="mb-4 flex w-full items-center justify-between">
-        <h2 class="text-on-surface text-lg/[20px] font-medium">วิชาที่ถูกใจ</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">
+          {t('favoriteCourses')}
+        </h2>
       </div>
     {/if}
     {#if !collapsible || isFavoriteOpen}
@@ -1418,11 +1551,11 @@
             class="flex items-center justify-center gap-2 py-6 text-neutral-400"
           >
             <Loader2 class="animate-spin" size={20} />
-            <span class="text-sm">กำลังโหลด...</span>
+            <span class="text-sm">{t('loading')}</span>
           </div>
         {:else if favorites.length === 0}
           <p class="py-6 text-center text-sm text-neutral-400">
-            ยังไม่มีวิชาที่ถูกใจในภาคการศึกษานี้
+            {t('noFavoriteCourses')}
           </p>
         {:else}
           <StudyPlanFavoriteCourseList

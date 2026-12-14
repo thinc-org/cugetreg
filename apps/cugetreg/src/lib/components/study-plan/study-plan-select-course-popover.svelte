@@ -1,13 +1,15 @@
 <script lang="ts">
   import { api } from '$lib/api';
+  import { infiniteScroll } from '$lib/home/infinite-scroll';
   import {
     ALLOWED_ACADEMIC_YEAR,
     getSemesterShortLabel,
   } from '$lib/semesterOptions';
 
-  import { Plus, Search, TriangleAlert, X } from '@lucide/svelte';
+  import { Loader2, Plus, Search, TriangleAlert, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
 
+  import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
   import { cn } from '@cugetreg/utils';
   import type {
     GenEdType,
@@ -30,7 +32,6 @@
     open?: boolean;
     onTriggerClick?: () => void;
     onSelectCourse: (courseNo: string, genEdType: GenEdType) => void;
-    onAddFromMainTimetable?: () => void;
   }
 
   let {
@@ -40,27 +41,67 @@
     open = $bindable(false),
     onTriggerClick,
     onSelectCourse,
-    onAddFromMainTimetable,
   }: StudyPlanSelectCoursePopoverProps = $props();
+
+  const tr = useTranslations(
+    defineMessages({
+      th: {
+        irregularOffering: 'เปิดสอนไม่สม่ำเสมอ',
+        regularOffering: 'เปิดสอนสม่ำเสมอ ({semesters})',
+        noOfferingData: 'ยังไม่มีข้อมูลการเปิดสอน',
+        filterAll: 'ทั้งหมด',
+        filterGened: 'Gen ed',
+        filterElective: 'วิชาเลือก',
+        addCourse: 'เพิ่มรายวิชา',
+        selectCourse: 'เลือกวิชา',
+        close: 'ปิด',
+        offeringWarning: 'วิชาที่เลือกอาจไม่เปิดสอนในภาคการศึกษาที่คุณต้องการ',
+        search: 'ค้นหา',
+        searching: 'กำลังค้นหา...',
+        credit: '{credit} หน่วยกิต',
+        noCourseFound: 'ไม่พบรายวิชา',
+      },
+      en: {
+        irregularOffering: 'Offered irregularly',
+        regularOffering: 'Offered regularly ({semesters})',
+        noOfferingData: 'No offering data yet',
+        filterAll: 'All',
+        filterGened: 'Gen ed',
+        filterElective: 'Elective',
+        addCourse: 'Add course',
+        selectCourse: 'Select course',
+        close: 'Close',
+        offeringWarning: 'The selected course may not be offered in the semester you want',
+        search: 'Search',
+        searching: 'Searching...',
+        credit: '{credit} credits',
+        noCourseFound: 'No course found',
+      },
+    }),
+  );
 
   let filter = $state<Filter>('all');
   let query = $state('');
   let results = $state<GetCourseResponse['data']>([]);
   let loading = $state(false);
+  let loadingMore = $state(false);
+  let hasMore = $state(true);
+  let resultsContainer = $state<HTMLElement | undefined>();
   let offeringHistory = $state<
     Record<string, CourseOfferingHistoryResponse['data']>
   >({});
+  const PAGE_SIZE = 20;
 
   function offeringLabel(courseNo: string): string | null {
     const history = offeringHistory[courseNo];
     if (!history) return null;
-    if (!history.consistent) return 'เปิดสอนไม่สม่ำเสมอ';
+    if (!history.consistent) return tr('irregularOffering');
     const semesters = history.bySemester
       .filter((s) => s.count > 0)
       .map((s) => getSemesterShortLabel(s.semester));
     return semesters.length > 0
-      ? `เปิดสอนสม่ำเสมอ (${semesters.join(', ')})`
-      : 'ยังไม่มีข้อมูลการเปิดสอน';
+      ? tr('regularOffering', { semesters: semesters.join(', ') })
+      : tr('noOfferingData');
   }
 
   async function loadOfferingHistory(courseNos: string[]) {
@@ -79,11 +120,17 @@
     );
   }
 
-  const filters: { value: Filter; label: string; class: string }[] = [
-    { value: 'all', label: 'ทั้งหมด', class: 'border-[#353745]' },
-    { value: 'gened', label: 'Gen ed', class: 'border-yellow-500' },
-    { value: 'elective', label: 'วิชาเลือก', class: 'border-teal-500' },
-  ];
+  const filters = $derived<{ value: Filter; label: string; class: string }[]>(
+    [
+      { value: 'all', label: tr('filterAll'), class: 'border-[#353745]' },
+      { value: 'gened', label: tr('filterGened'), class: 'border-yellow-500' },
+      {
+        value: 'elective',
+        label: tr('filterElective'),
+        class: 'border-teal-500',
+      },
+    ],
+  );
 
   // No per-plan academic year is stored yet, so search against the latest
   // offered year — shortcut: seed/scraped course data may not cover every
@@ -91,9 +138,10 @@
   const SEARCH_YEAR = ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
 
   let requestId = 0;
-  async function search() {
+  async function fetchPage(reset: boolean, offset: number) {
     const id = ++requestId;
-    loading = true;
+    if (reset) loading = true;
+    else loadingMore = true;
     try {
       const res = await api.get<GetCourseResponse>('/courses', {
         params: {
@@ -102,25 +150,42 @@
           semester,
           q: query || undefined,
           genEdTypes: filter === 'gened' ? ('GENED' as GenEdType) : undefined,
-          limit: 30,
+          limit: PAGE_SIZE,
+          offset,
         },
       });
       if (id !== requestId) return;
-      // Rank the student's own faculty first — nothing is excluded, just reordered.
+      // Rank the student's own faculty first within this page — nothing is
+      // excluded, just reordered; sorting only within the page (not the
+      // whole accumulated list) keeps already-loaded pages from reshuffling.
       const data = res.data.data;
-      results = preferredFacultyCode
+      const page = preferredFacultyCode
         ? [...data].sort(
             (a, b) =>
               Number(b.courseInfo.faculty === preferredFacultyCode) -
               Number(a.courseInfo.faculty === preferredFacultyCode),
           )
         : data;
-      void loadOfferingHistory(results.map((c) => c.course.courseNo));
+      results = reset ? page : [...results, ...page];
+      hasMore = data.length === PAGE_SIZE;
+      void loadOfferingHistory(page.map((c) => c.course.courseNo));
     } catch {
-      if (id === requestId) results = [];
+      if (id === requestId && reset) results = [];
     } finally {
-      if (id === requestId) loading = false;
+      if (id === requestId) {
+        loading = false;
+        loadingMore = false;
+      }
     }
+  }
+
+  function search() {
+    void fetchPage(true, 0);
+  }
+
+  function loadMore() {
+    if (loading || loadingMore || !hasMore) return;
+    void fetchPage(false, results.length);
   }
 
   $effect(() => {
@@ -138,11 +203,11 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="flex h-[91px] w-[166px] flex-col items-center justify-center gap-2 rounded-[15px] border-2 border-[#4A70C6] bg-white text-[#353745] transition-colors hover:bg-blue-50"
+    class="study-plan-screenshot-ignore flex h-[91px] w-[195px] flex-col items-center justify-center gap-2 rounded-[15px] border-2 border-[#4A70C6] bg-white text-[#353745] transition-colors hover:bg-blue-50"
     onclick={onTriggerClick}
   >
     <Plus size={32} strokeWidth={2.5} class="text-[#4A70C6]" />
-    <span class="text-[14px] font-medium">เพิ่มรายวิชา</span>
+    <span class="text-[14px] font-medium">{tr('addCourse')}</span>
   </Popover.Trigger>
   <Popover.Portal>
     <Popover.Content
@@ -153,10 +218,10 @@
       class="z-50 flex max-h-[min(480px,var(--bits-floating-available-height))] w-[min(400px,calc(100vw-32px))] flex-col gap-4 rounded-[16px] border border-neutral-300 bg-white p-6 text-[#353745] shadow-lg"
     >
       <div class="flex items-center justify-between">
-        <h2 class="text-[20px] font-bold text-[#4A70C6]">เลือกวิชา</h2>
+        <h2 class="text-[20px] font-bold text-[#4A70C6]">{tr('selectCourse')}</h2>
         <Popover.Close
           class="flex size-8 items-center justify-center transition-colors hover:text-black"
-          aria-label="ปิด"
+          aria-label={tr('close')}
         >
           <X size={24} strokeWidth={1.5} />
         </Popover.Close>
@@ -166,7 +231,7 @@
         class="flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
       >
         <TriangleAlert size={16} class="mt-0.5 shrink-0" />
-        <span>วิชาที่เลือกอาจไม่เปิดสอนในภาคการศึกษาที่คุณต้องการ</span>
+        <span>{tr('offeringWarning')}</span>
       </div>
 
       <div class="flex items-center gap-2">
@@ -193,24 +258,27 @@
           <input
             type="text"
             bind:value={query}
-            placeholder="ค้นหา"
+            placeholder={tr('search')}
             class="min-w-0 flex-1 border-b border-neutral-300 text-[14px] outline-none"
           />
         </div>
       </div>
 
       <div
+        bind:this={resultsContainer}
         class="-mr-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-2"
       >
         {#if loading}
-          <p class="py-8 text-center text-neutral-400">กำลังค้นหา...</p>
+          <p class="py-8 text-center text-neutral-400">{tr('searching')}</p>
         {:else}
           {#each results as course (course.course.courseNo)}
             <button
               type="button"
               class="flex w-full shrink-0 flex-col rounded-[16px] border-2 border-[#4A70C6] px-5 py-4 text-left hover:bg-blue-50"
-              onclick={() =>
-                onSelectCourse(course.course.courseNo, course.course.genEdType)}
+              onclick={() => {
+                onSelectCourse(course.course.courseNo, course.course.genEdType);
+                open = false;
+              }}
             >
               <span class="text-[14px] leading-5">
                 {course.course.courseNo}
@@ -219,7 +287,7 @@
                 {course.courseInfo.abbrName}
               </span>
               <span class="text-[14px] leading-5">
-                {course.courseInfo.credit} หน่วยกิต
+                {tr('credit', { credit: course.courseInfo.credit })}
               </span>
               {#if offeringLabel(course.course.courseNo)}
                 <span class="text-[12px] leading-5 text-neutral-400">
@@ -228,18 +296,18 @@
               {/if}
             </button>
           {:else}
-            <p class="py-8 text-center text-neutral-400">ไม่พบรายวิชา</p>
+            <p class="py-8 text-center text-neutral-400">{tr('noCourseFound')}</p>
           {/each}
+          {#if hasMore && results.length > 0}
+            <div
+              use:infiniteScroll={{ onIntersect: loadMore, root: resultsContainer }}
+              class="flex h-12 shrink-0 items-center justify-center"
+            >
+              <Loader2 class="animate-spin text-neutral-400" size={20} />
+            </div>
+          {/if}
         {/if}
       </div>
-
-      <button
-        type="button"
-        class="w-full rounded-[8px] bg-blue-100 py-2 text-[16px] font-medium text-[#253A70] transition-colors hover:bg-blue-200"
-        onclick={onAddFromMainTimetable}
-      >
-        เพิ่มจากตารางเรียนหลัก
-      </button>
     </Popover.Content>
   </Popover.Portal>
 </Popover.Root>

@@ -379,16 +379,33 @@ export function getMaxCredit(semester: Semester, username?: string): number {
 export async function createElementScreenshot(
   filename: string,
   element?: HTMLElement,
+  options?: { ignoreClass?: string },
 ) {
   if (!element) return;
   const canvas = await html2canvas(element, {
-    backgroundColor: null,
+    // JPEG has no alpha channel — a null (transparent) background would
+    // otherwise composite to black on export, not stay see-through.
+    backgroundColor: '#ffffff',
     logging: false,
     useCORS: true,
     scale: 3,
+    ignoreElements: options?.ignoreClass
+      ? (el) => el.classList.contains(options.ignoreClass!)
+      : undefined,
   });
 
-  const screenshot = canvas.toDataURL('image/jpeg');
+  // Pad with a plain white margin on the output canvas only — never touches
+  // the live layout, so it can't change how many cards fit per row on screen.
+  const margin = 48;
+  const padded = document.createElement('canvas');
+  padded.width = canvas.width + margin * 2;
+  padded.height = canvas.height + margin * 2;
+  const ctx = padded.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, padded.width, padded.height);
+  ctx.drawImage(canvas, margin, margin);
+
+  const screenshot = padded.toDataURL('image/jpeg');
 
   const link = document.createElement('a');
   link.href = screenshot;

@@ -1,6 +1,11 @@
 import z from "zod";
 
-import { semester, studyProgram } from "./constants.js";
+import {
+  faculty,
+  nonGradeLetter,
+  semester,
+  studyProgram,
+} from "./constants.js";
 
 export const StudyPlanSchema = z.object({
   id: z.string(),
@@ -8,6 +13,8 @@ export const StudyPlanSchema = z.object({
   name: z.string(),
   studyProgram: studyProgram,
   curriculumId: z.string().nullable(),
+  faculty: faculty.nullable(),
+  department: z.string().nullable(),
   isDefault: z.boolean(),
   extraTerms: z.number(),
   createdAt: z.date().or(z.string()),
@@ -28,6 +35,7 @@ export const PlanCategorySchema = z.object({
   id: z.string(),
   name: z.string(),
   curriculumCategoryId: z.string().nullable(),
+  isTotal: z.boolean(),
 });
 
 export const CustomCreditTargetSchema = z.object({
@@ -42,15 +50,21 @@ export const SingleCustomCreditTargetResponseSchema = z.object({
   data: CustomCreditTargetSchema,
 });
 
+export const SinglePlanCategoryResponseSchema = z.object({
+  data: PlanCategorySchema,
+});
+
 export const PlanItemSchema = z.object({
   id: z.string(),
   courseNo: z.string(),
   yearOfStudy: z.number(),
   semester: semester,
-  categoryId: z.string(),
+  categoryId: z.string().nullable(),
   requirementId: z.string().nullable(),
   isGraded: z.boolean(),
   expectedGrade: z.string(),
+  isWithdrawn: z.boolean(),
+  nonGradeLetter: nonGradeLetter.nullable(),
   itemOrder: z.string(),
   course: z.object({
     abbrName: z.string(),
@@ -105,11 +119,14 @@ export const TermGradeSchema = z.object({
     z.object({
       id: z.string(),
       courseNo: z.string(),
+      abbrName: z.string(),
       courseNameTh: z.string(),
       courseNameEn: z.string(),
       credit: z.string(),
       isGraded: z.boolean(),
       expectedGrade: z.string(),
+      isWithdrawn: z.boolean(),
+      nonGradeLetter: nonGradeLetter.nullable(),
     }),
   ),
   termCredit: z.string(),

@@ -4,9 +4,12 @@ import {
   AddPlanItemBodySchema,
   AddPlanItemsFromCartBodySchema,
   CartCandidatesQuerySchema,
+  CreatePlanCategoryBodySchema,
   CreateStudyPlanBodySchema,
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
+  UpdatePlanCategoryBodySchema,
+  UpdatePlanItemCategoryBodySchema,
   UpdateStudyPlanBodySchema,
 } from "@cugetreg/zod-schemas/study-plans";
 import {
@@ -15,6 +18,7 @@ import {
   ListStudyPlansResponseSchema,
   PlanItemSchema,
   SingleCustomCreditTargetResponseSchema,
+  SinglePlanCategoryResponseSchema,
   SinglePlanItemResponseSchema,
   SingleStudyPlanResponseSchema,
   StudyPlanDetailResponseSchema,
@@ -109,6 +113,21 @@ export const updateStudyPlanRoute = createRoute({
   security: [{ Bearer: [] }],
 });
 
+// 4.4b Delete a study plan
+export const deleteStudyPlanRoute = createRoute({
+  method: "delete",
+  path: "/{planId}",
+  summary: "4.4b Delete a study plan",
+  request: { params: planIdParam },
+  responses: {
+    204: { description: "Deleted" },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
 // 4.5 Set as main plan
 export const pinStudyPlanRoute = createRoute({
   method: "patch",
@@ -139,6 +158,29 @@ export const addStudyPlanTermRoute = createRoute({
     },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("PLAN_NOT_FOUND"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.5c Remove the single most-recently-added extra term (mirrors 4.5b; can only
+// peel terms off the end, one at a time)
+export const removeStudyPlanTermRoute = createRoute({
+  method: "delete",
+  path: "/{planId}/terms",
+  summary: "4.5c Remove the most recently added extra term",
+  request: { params: planIdParam },
+  responses: {
+    200: {
+      content: {
+        "application/json": { schema: SingleStudyPlanResponseSchema },
+      },
+      description: "Removed",
+    },
+    400: errorRes("NO_EXTRA_TERM"),
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    409: errorRes("TERM_NOT_EMPTY"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],
@@ -257,6 +299,32 @@ export const removePlanItemRoute = createRoute({
     204: { description: "Deleted" },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("ITEM_NOT_FOUND"),
+    409: errorRes("ITEM_REQUIRED_BY_CURRICULUM"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.10b Label (or clear the label of) a course already in the plan
+export const updatePlanItemCategoryRoute = createRoute({
+  method: "patch",
+  path: "/{planId}/items/{itemId}/category",
+  summary: "4.10b Set or clear which category a plan item belongs to",
+  request: {
+    params: planIdParam.extend({ itemId: z.string() }),
+    body: {
+      content: {
+        "application/json": { schema: UpdatePlanItemCategoryBodySchema },
+      },
+    },
+  },
+  responses: {
+    200: {
+      content: { "application/json": { schema: SinglePlanItemResponseSchema } },
+      description: "Updated",
+    },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("ITEM_NOT_FOUND / CATEGORY_NOT_FOUND"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],
@@ -304,6 +372,76 @@ export const updateGradesRoute = createRoute({
     },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("ITEM_NOT_FOUND"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.13 Add a category group (custom plans only)
+export const createPlanCategoryRoute = createRoute({
+  method: "post",
+  path: "/{planId}/categories",
+  summary: "4.13 Add a credit-category group to a custom (no-curriculum) plan",
+  request: {
+    params: planIdParam,
+    body: {
+      content: { "application/json": { schema: CreatePlanCategoryBodySchema } },
+    },
+  },
+  responses: {
+    201: {
+      content: {
+        "application/json": { schema: SinglePlanCategoryResponseSchema },
+      },
+      description: "Created",
+    },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    409: errorRes("PLAN_HAS_FIXED_CATEGORIES"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.14 Rename / retarget a category group (custom plans only, never the total group)
+export const updatePlanCategoryRoute = createRoute({
+  method: "patch",
+  path: "/{planId}/categories/{categoryId}",
+  summary:
+    "4.14 Rename or retarget a credit-category group on a custom plan (not the total group)",
+  request: {
+    params: planIdParam.extend({ categoryId: z.string() }),
+    body: {
+      content: { "application/json": { schema: UpdatePlanCategoryBodySchema } },
+    },
+  },
+  responses: {
+    200: {
+      content: {
+        "application/json": { schema: SinglePlanCategoryResponseSchema },
+      },
+      description: "Updated",
+    },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND / CATEGORY_NOT_FOUND"),
+    409: errorRes("PLAN_HAS_FIXED_CATEGORIES / CATEGORY_IS_TOTAL"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
+// 4.15 Remove a category group (custom plans only, never the total group)
+export const deletePlanCategoryRoute = createRoute({
+  method: "delete",
+  path: "/{planId}/categories/{categoryId}",
+  summary:
+    "4.15 Remove a credit-category group from a custom plan (not the total group)",
+  request: { params: planIdParam.extend({ categoryId: z.string() }) },
+  responses: {
+    204: { description: "Deleted" },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND / CATEGORY_NOT_FOUND"),
+    409: errorRes("PLAN_HAS_FIXED_CATEGORIES / CATEGORY_IS_TOTAL"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],

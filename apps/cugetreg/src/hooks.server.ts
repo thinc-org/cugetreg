@@ -26,7 +26,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     event.locals.session = null;
   }
 
-  const protectedRoutes = ['/schedule', '/profile', '/reviews'];
+  const protectedRoutes = ['/schedule', '/profile', '/reviews', '/study-plan'];
 
   // Allow unauthenticated access to public schedule views (schedule/[slug])
   const isPublicScheduleView = /^\/schedule\/[^/]+$/.test(event.url.pathname);

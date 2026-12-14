@@ -10,6 +10,7 @@ import authRoute, {
 } from "@/routes/auth.js";
 import carts from "@/routes/carts.js";
 import courses from "@/routes/courses.js";
+import curricula from "@/routes/curricula.js";
 import internalAnnouncement from "@/routes/internalAnnouncement.js";
 import publicCarts from "@/routes/publicCarts.js";
 import reviews from "@/routes/reviews.js";
@@ -69,6 +70,7 @@ app.openAPIRegistry.registerComponent("securitySchemes", "InternalToken", {
 app.route("/public/carts", publicCarts);
 app.route("/auth", authRoute);
 app.route("/announcement", announcement);
+app.route("/curricula", curricula);
 
 app.use("/internal/*", middlewareInternalToken);
 app.route("/internal/announcement", internalAnnouncement);

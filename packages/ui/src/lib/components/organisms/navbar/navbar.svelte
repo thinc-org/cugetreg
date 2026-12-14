@@ -80,6 +80,7 @@
 			th: {
 				searchCourses: 'ค้นหาวิชา',
 				schedule: 'จัดตารางเรียน',
+				studyPlan: 'จัดการแผนการเรียน',
 				aboutUs: 'เกี่ยวกับเรา',
 				announcements: 'ประกาศ',
 				login: 'เข้าสู่ระบบ'
@@ -87,6 +88,7 @@
 			en: {
 				searchCourses: 'Search courses',
 				schedule: 'Schedule',
+				studyPlan: 'Study plan',
 				aboutUs: 'About us',
 				announcements: 'Announcements',
 				login: 'Log in'
@@ -102,6 +104,10 @@
 		{
 			name: t('schedule'),
 			route: '/schedule'
+		},
+		{
+			name: t('studyPlan'),
+			route: '/study-plan'
 		},
 		{
 			name: t('aboutUs'),
@@ -166,7 +172,7 @@
 		{#each navItems as { name, route }, i (i)}
 			<a
 				class={cn(
-					'text-button1 cursor-pointer text-center font-medium text-nowrap text-neutral-500 hover:text-neutral-800 xl:w-32',
+					'text-button1 cursor-pointer text-center font-medium text-nowrap text-neutral-500 hover:text-neutral-800',
 					$page.url.pathname === resolve(route as any) && 'text-primary'
 				)}
 				href={resolve(route as any)}

@@ -3,15 +3,21 @@ import {
   addPlanItemRoute,
   addPlanItemsFromCartRoute,
   addStudyPlanTermRoute,
+  createPlanCategoryRoute,
   createStudyPlanRoute,
+  deletePlanCategoryRoute,
+  deleteStudyPlanRoute,
   getStudyPlanDetailRoute,
   getStudyPlanGradesRoute,
   listCartCandidatesRoute,
   listStudyPlansRoute,
   pinStudyPlanRoute,
   removePlanItemRoute,
+  removeStudyPlanTermRoute,
   updateCustomCreditTargetRoute,
   updateGradesRoute,
+  updatePlanCategoryRoute,
+  updatePlanItemCategoryRoute,
   updateStudyPlanRoute,
 } from "@/routes_define/studyPlans.routes.js";
 import { studyPlansService } from "@/services/studyPlansService.js";
@@ -91,6 +97,26 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
     }
   })
 
+  // 4.4b Delete
+  .openapi(deleteStudyPlanRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      await studyPlansService.deleteStudyPlan(userId, planId);
+      return c.body(null, 204);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
   // 4.5 Set as main plan
   .openapi(pinStudyPlanRoute, async (c) => {
     try {
@@ -125,6 +151,32 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.5c Remove the most recently added extra term
+  .openapi(removeStudyPlanTermRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      const plan = await studyPlansService.removeTerm(userId, planId);
+      return c.json({ data: plan }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (err.message === "NO_EXTRA_TERM") {
+          return c.json({ error: "NO_EXTRA_TERM" }, 400);
+        }
+        if (err.message === "TERM_NOT_EMPTY") {
+          return c.json({ error: "TERM_NOT_EMPTY" }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
@@ -253,6 +305,38 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
         }
+        if (err.message === "ITEM_REQUIRED_BY_CURRICULUM") {
+          return c.json({ error: "ITEM_REQUIRED_BY_CURRICULUM" }, 409);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.10b Label (or clear) a plan item's category
+  .openapi(updatePlanItemCategoryRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId, itemId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const item = await studyPlansService.updatePlanItemCategory(
+        userId,
+        planId,
+        itemId,
+        body,
+      );
+      return c.json({ data: item }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (
+          err.message === "ITEM_NOT_FOUND" ||
+          err.message === "CATEGORY_NOT_FOUND"
+        ) {
+          return c.json({ error: err.message }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
     }
@@ -293,6 +377,98 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.13 Add a category group
+  .openapi(createPlanCategoryRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const category = await studyPlansService.createPlanCategory(
+        userId,
+        planId,
+        body,
+      );
+      return c.json({ data: category }, 201);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (err.message === "PLAN_HAS_FIXED_CATEGORIES") {
+          return c.json({ error: "PLAN_HAS_FIXED_CATEGORIES" }, 409);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.14 Rename / retarget a category group
+  .openapi(updatePlanCategoryRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId, categoryId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const category = await studyPlansService.updatePlanCategory(
+        userId,
+        planId,
+        categoryId,
+        body,
+      );
+      return c.json({ data: category }, 200);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (
+          err.message === "PLAN_NOT_FOUND" ||
+          err.message === "CATEGORY_NOT_FOUND"
+        ) {
+          return c.json({ error: err.message }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (
+          err.message === "PLAN_HAS_FIXED_CATEGORIES" ||
+          err.message === "CATEGORY_IS_TOTAL"
+        ) {
+          return c.json({ error: err.message }, 409);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
+  // 4.15 Remove a category group
+  .openapi(deletePlanCategoryRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId, categoryId } = c.req.valid("param");
+      await studyPlansService.deletePlanCategory(userId, planId, categoryId);
+      return c.body(null, 204);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (
+          err.message === "PLAN_NOT_FOUND" ||
+          err.message === "CATEGORY_NOT_FOUND"
+        ) {
+          return c.json({ error: err.message }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (
+          err.message === "PLAN_HAS_FIXED_CATEGORIES" ||
+          err.message === "CATEGORY_IS_TOTAL"
+        ) {
+          return c.json({ error: err.message }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);

@@ -1,7 +1,16 @@
 <script lang="ts">
 	import { defineMessages, useTranslations } from '$lib/i18n';
 
-	import { Copy, Ellipsis, type Icon, PenLine, Pin, Plus, Trash } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		Copy,
+		Ellipsis,
+		type Icon,
+		PenLine,
+		Pin,
+		Plus,
+		Trash
+	} from '@lucide/svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import type { ClassValue } from 'clsx';
 
@@ -28,6 +37,8 @@
 		onAddSchedule?: () => void;
 		onPin?: () => void;
 		onDelete?: () => void;
+		addScheduleLabel?: string;
+		deleteLabel?: string;
 	}
 
 	let {
@@ -38,7 +49,9 @@
 		onDuplicate = () => {},
 		onAddSchedule = () => {},
 		onPin = () => {},
-		onDelete = () => {}
+		onDelete = () => {},
+		addScheduleLabel,
+		deleteLabel
 	}: EditScheduleProps = $props();
 
 	const t = useTranslations(
@@ -75,7 +88,7 @@
 		},
 		{
 			icon: Plus,
-			label: t('addSchedule'),
+			label: addScheduleLabel ?? t('addSchedule'),
 			onclick: () => onAddSchedule()
 		},
 		{
@@ -85,7 +98,7 @@
 		},
 		{
 			icon: Trash,
-			label: t('delete'),
+			label: deleteLabel ?? t('delete'),
 			onclick: () => onDelete(),
 			danger: true
 		}
@@ -93,11 +106,20 @@
 </script>
 
 <div class={cn('flex space-x-2', className)}>
-	<select class="rounded-xl border border-neutral-200 p-2 lg:mx-1" bind:value={currentScheduleId}>
-		{#each schedules as schedule (schedule.id)}
-			<option value={schedule.id}>{schedule.name}</option>
-		{/each}
-	</select>
+	<div class="relative lg:mx-1">
+		<select
+			class="w-40 max-w-[200px] appearance-none truncate rounded-xl border border-neutral-200 p-2 pr-7"
+			bind:value={currentScheduleId}
+		>
+			{#each schedules as schedule (schedule.id)}
+				<option value={schedule.id}>{schedule.name}</option>
+			{/each}
+		</select>
+		<ChevronDown
+			size={16}
+			class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-neutral-500"
+		/>
+	</div>
 
 	<DropdownMenu.Root>
 		<DropdownMenu.Trigger>

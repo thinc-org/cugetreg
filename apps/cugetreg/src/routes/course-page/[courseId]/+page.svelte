@@ -139,6 +139,9 @@
         nextPage: 'หน้าถัดไป',
         morePages: 'หน้าเพิ่มเติม',
         loginRequired: 'กรุณาเข้าสู่ระบบก่อนดำเนินการ',
+        loginToReviewTitle: 'กรุณาเข้าสู่ระบบเพื่อเขียนรีวิวรายวิชา',
+        loginToReviewDescription:
+          'เข้าสู่ระบบเพื่อแบ่งปันรายละเอียดรายวิชาและความคิดเห็นของคุณ',
         cannotReactUnapproved:
           'ไม่สามารถ Like/Dislike รีวิวที่ยังไม่ถูกอนุมัติ',
         somethingWentWrong: 'เกิดข้อผิดพลาด',
@@ -199,6 +202,9 @@
         nextPage: 'Next page',
         morePages: 'More pages',
         loginRequired: 'Please log in before doing this action',
+        loginToReviewTitle: 'Log in to write a course review',
+        loginToReviewDescription:
+          'Log in to share course details and your thoughts',
         cannotReactUnapproved:
           "You can't like or dislike a review that hasn't been approved",
         somethingWentWrong: 'Something went wrong',
@@ -281,6 +287,7 @@
   let reviewsCourseNo = untrack(() => data.course.courseNo);
 
   const session = useSession();
+  const isLoggedIn = $derived(Boolean($session.data));
   let reviewSessionUserId = $state<string | null>(
     untrack(() => $session.data?.user.id ?? null),
   );
@@ -1003,7 +1010,9 @@
 
 <svelte:window bind:innerWidth={screenWidth} />
 
-<div class="relative flex h-full flex-col overflow-hidden bg-white">
+<div
+  class="course-page bg-surface relative flex h-full flex-col overflow-hidden"
+>
   <div class="relative flex flex-1 overflow-hidden">
     <AppSidebar
       showSidebar={screenWidth >= 1024}
@@ -1015,12 +1024,13 @@
       {#snippet iconItems({ expanded })}
         <Sidebar.MenuItem>
           <div class="mt-[0px]">
+            <!-- TODO: Remove hard-coded color -->
             <Sidebar.MenuButton
               onclick={toggleSidebar}
               isActive={expanded && activePanel === 'sidebar'}
               size="lg"
               tooltipContent={t('menu')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all [&>svg]:size-5!"
             >
               <Menu size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -1028,6 +1038,7 @@
         </Sidebar.MenuItem>
         <Sidebar.MenuItem>
           <div class="mt-[-8px]">
+            <!-- TODO: Remove hard-coded color -->
             <Sidebar.MenuButton
               onclick={() => {
                 activePanel = 'description_only';
@@ -1036,7 +1047,7 @@
               isActive={activePanel === 'description_only'}
               size="lg"
               tooltipContent={t('courseDescription')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
             >
               <Book size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -1044,6 +1055,7 @@
         </Sidebar.MenuItem>
         <Sidebar.MenuItem>
           <div class="mt-[-20px]">
+            <!-- TODO: Remove hard-coded color -->
             <Sidebar.MenuButton
               onclick={() => {
                 activePanel = 'detail_only';
@@ -1052,7 +1064,7 @@
               isActive={activePanel === 'detail_only'}
               size="lg"
               tooltipContent={t('sectionDetails')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
             >
               <StickyNote size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -1060,6 +1072,7 @@
         </Sidebar.MenuItem>
         <Sidebar.MenuItem>
           <div class="mt-[-15px]">
+            <!-- TODO: Remove hard-coded color -->
             <Sidebar.MenuButton
               onclick={() => {
                 activePanel = 'review_only';
@@ -1068,7 +1081,7 @@
               isActive={activePanel === 'review_only'}
               size="lg"
               tooltipContent={t('courseReviews')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
             >
               <MessageCircleQuestionIcon size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -1077,12 +1090,13 @@
         {#if $session.data}
           <Sidebar.MenuItem>
             <div class="mt-[-10px]">
+              <!-- TODO: Remove hard-coded color -->
               <Sidebar.MenuButton
                 onclick={focusSelected}
                 isActive={activePanel === 'selected_only'}
                 size="lg"
                 tooltipContent={t('selectedCourses')}
-                class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+                class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
               >
                 <BookMarked size="20" strokeWidth={2.5} />
               </Sidebar.MenuButton>
@@ -1091,25 +1105,30 @@
         {/if}
       {/snippet}
       {#snippet panelContent({ openPanel, expanded })}
-        {@const isLoggedIn = Boolean($session.data)}
         {#if (expanded || openPanel === 'sidebar') && isLoggedIn}
           <div
             bind:this={timetableSection}
             class="relative mb-6 flex flex-col gap-2"
           >
-            <SelectTimetable
-              options={$userCart.cartList?.map((item) => ({
-                name: item.name,
-                id: item.id,
-              })) ?? []}
-              bind:value={
-                () => cartSelection.selectedId,
-                (id) => void cartSelection.select(id)
-              }
-              semester={$userCart.currentCart.semester}
-              semesterType={$userCart.currentCart.studyProgram}
-              academicYear={$userCart.currentCart.academicYear}
-            />
+            {#if !isLoggedIn}
+              <SelectTimetable
+                onLoginClick={() => (loginPopupState.show = true)}
+              />
+            {:else}
+              <SelectTimetable
+                options={$userCart.cartList?.map((item) => ({
+                  name: item.name,
+                  id: item.id,
+                })) ?? []}
+                bind:value={
+                  () => cartSelection.selectedId,
+                  (id) => void cartSelection.select(id)
+                }
+                semester={$userCart.currentCart.semester}
+                semesterType={$userCart.currentCart.studyProgram}
+                academicYear={$userCart.currentCart.academicYear}
+              />
+            {/if}
           </div>
           <hr class="mb-0 border-t border-neutral-100" />
         {/if}
@@ -1155,10 +1174,11 @@
                 </span>
               </button>
 
+              <!-- TODO: Remove hard-coded color -->
               <button
                 type="button"
                 data-hidden={!isLoggedIn}
-                class="flex items-center gap-1.5 rounded-xl bg-[#E9EEF6] px-3.5 py-1.5 text-sm font-medium text-[#004494] transition-all hover:bg-[#D2E0F5] data-[hidden=true]:hidden"
+                class="bg-primary-low text-on-primary-low hover:bg-primary-low-hover flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-medium transition-all data-[hidden=true]:hidden"
                 onclick={() => {
                   scrollToSection(reviewSection);
                   setTimeout(() => reviewEditor?.focus(), 300);
@@ -1206,12 +1226,12 @@
           <section class="text-on-surface mx-auto w-full max-w-5xl">
             <button
               type="button"
-              class="mb-4 flex items-center justify-center gap-1 rounded-lg p-1 hover:bg-gray-100 active:bg-gray-200 lg:mb-1"
+              class="hover:bg-surface-container-low active:bg-surface-container mb-4 flex items-center justify-center gap-1 rounded-lg p-1 lg:mb-1"
               onclick={() => history.back()}
             >
               <ChevronLeft size={18} strokeWidth={2.5} />
               <span
-                class="translate-y-[-1px] text-sm font-normal text-[#353745]"
+                class="text-on-surface translate-y-[-1px] text-sm font-normal"
               >
                 {t('back')}
               </span>
@@ -1254,10 +1274,15 @@
               {courseNames.secondary}
             </p>
             <div
-              class="mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
+              class="dark:bg-warning/10 mt-5 flex items-start gap-2 bg-amber-50 px-3 py-2 text-sm"
             >
-              <AlertTriangle size={16} class="mt-0.5 text-amber-900" />
-              <span class="font-sans text-neutral-900">
+              <AlertTriangle
+                size={16}
+                class="dark:text-on-warning-container mt-0.5 text-amber-900"
+              />
+              <span
+                class="dark:text-on-warning-container font-sans text-neutral-900"
+              >
                 {t('dataWarning')}
               </span>
             </div>
@@ -1581,11 +1606,12 @@
               {#each Object.keys(sectionGroups) as groupName (groupName)}
                 <Accordion.Item
                   value={groupName}
-                  class="rounded-2xl border border-[#D6D7E1] bg-white px-4 py-2 md:px-6"
+                  class="border-surface-container bg-surface-bright rounded-2xl border px-4 py-2 md:px-6"
                 >
                   <Accordion.Trigger class="hover:no-underline">
+                    <!-- TODO: Remove hard-coded color -->
                     <div
-                      class="flex items-center gap-2 text-xs font-medium text-[#4A70C6] sm:text-base"
+                      class="dark:text-primary flex items-center gap-2 text-xs font-medium text-[#4A70C6] sm:text-base"
                     >
                       <Check size={16} />
                       <span>{t('group', { name: groupName })}</span>
@@ -1650,148 +1676,160 @@
             />
           {/if}
 
-          {#if $session.data}
-            <section
-              class="text-on-surface mx-auto mt-10 w-full max-w-5xl"
-              bind:this={reviewSection}
+          <section
+            class="text-on-surface mx-auto mt-10 w-full max-w-5xl"
+            bind:this={reviewSection}
+          >
+            <div class="flex items-center justify-between">
+              <h2 class="text-on-surface text-base font-semibold sm:text-2xl">
+                {t('writeCourseReview')}
+              </h2>
+            </div>
+            <div
+              class="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:gap-5"
             >
-              <div class="flex items-center justify-between">
-                <h2 class="text-on-surface text-base font-semibold sm:text-2xl">
-                  {t('writeCourseReview')}
-                </h2>
-              </div>
               <div
-                class="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:gap-5"
+                class="flex w-full flex-row items-center justify-between gap-5 md:w-fit md:justify-start"
               >
-                <div
-                  class="flex w-full flex-row items-center justify-between gap-5 md:w-fit md:justify-start"
-                >
-                  <p class="shrink-0 text-sm font-normal md:hidden">
-                    {t('semester')}
-                  </p>
-                  <div class="flex flex-row gap-2 md:gap-5">
-                    <div>
-                      <Select.Root type="single" bind:value={selectedYear}>
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {selectedYear}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            {#each years as year (year)}
-                              <Select.Item value={year} label={year} />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
-                    <div>
-                      <Select.Root type="single" bind:value={selectedTerm}>
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {getSemesterLabel(selectedTerm, locale.current)}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            {#each terms as term (term)}
-                              <Select.Item
-                                value={term}
-                                label={getSemesterLabel(term, locale.current)}
-                              />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
-                    <div>
-                      <Select.Root
-                        type="single"
-                        value={writeReviewSectionNo ?? ''}
-                        onValueChange={(v) =>
-                          (writeReviewSectionNo = v || null)}
-                        disabled={writeReviewSectionOptions.length === 0}
+                <p class="shrink-0 text-sm font-normal md:hidden">
+                  {t('semester')}
+                </p>
+                <div class="flex flex-row gap-2 md:gap-5">
+                  <div>
+                    <Select.Root type="single" bind:value={selectedYear}>
+                      <Select.Trigger
+                        class="text-on-surface border-surface-container bg-surface-bright h-9 w-[120px] rounded-lg border px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
                       >
-                        <Select.Trigger
-                          class="text-on-surface h-9 w-[120px] rounded-lg border border-[#D6D7E1] bg-white px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
-                        >
-                          {writeReviewSectionNo
-                            ? t('sectionNo', { no: writeReviewSectionNo })
-                            : t('unspecified')}
-                        </Select.Trigger>
-                        <Select.Content role="listbox">
-                          <Select.Group>
-                            <Select.Item value="" label={t('unspecified')} />
-                            {#each writeReviewSectionOptions as sectionNo (sectionNo)}
-                              <Select.Item
-                                value={String(sectionNo)}
-                                label={t('sectionNo', { no: sectionNo })}
-                              />
-                            {/each}
-                          </Select.Group>
-                        </Select.Content>
-                      </Select.Root>
-                    </div>
+                        {selectedYear}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          {#each years as year (year)}
+                            <Select.Item value={year} label={year} />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
                   </div>
-                </div>
-                <div class="flex items-center justify-between gap-8">
-                  <p class="text-sm font-normal md:hidden">{t('rateCourse')}</p>
-                  <div class="flex gap-2 md:gap-0">
-                    {#each [1, 2, 3, 4, 5] as value (value)}
-                      <button
-                        class="flex h-10 w-6 items-center justify-center md:w-10"
-                        type="button"
-                        onclick={(event) => onStarClick(value, event)}
-                        aria-label={t('rateStars', { value })}
+                  <div>
+                    <Select.Root type="single" bind:value={selectedTerm}>
+                      <Select.Trigger
+                        class="text-on-surface border-surface-container bg-surface-bright h-9 w-[120px] rounded-lg border px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
                       >
-                        {#if getStarState(value) === 'half'}
-                          <span class="relative inline-flex">
-                            <Star size={26} class="text-[#D6D7E1]" />
-                            <span
-                              class="absolute inset-0 w-1/2 overflow-hidden"
-                            >
-                              <Star
-                                size={26}
-                                class="text-primary fill-current"
-                              />
-                            </span>
-                          </span>
-                        {:else}
-                          <Star
-                            size={26}
-                            class={getStarState(value) === 'full'
-                              ? 'text-primary fill-current'
-                              : 'text-[#D6D7E1]'}
-                          />
-                        {/if}
-                      </button>
-                    {/each}
+                        {getSemesterLabel(selectedTerm, locale.current)}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          {#each terms as term (term)}
+                            <Select.Item
+                              value={term}
+                              label={getSemesterLabel(term, locale.current)}
+                            />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
+                  </div>
+                  <div>
+                    <Select.Root
+                      type="single"
+                      value={writeReviewSectionNo ?? ''}
+                      onValueChange={(v) => (writeReviewSectionNo = v || null)}
+                      disabled={writeReviewSectionOptions.length === 0}
+                    >
+                      <Select.Trigger
+                        class="text-on-surface border-surface-container bg-surface-bright h-9 w-[120px] rounded-lg border px-4 text-sm font-medium md:h-12 md:w-[180px] md:text-base"
+                      >
+                        {writeReviewSectionNo
+                          ? t('sectionNo', { no: writeReviewSectionNo })
+                          : t('unspecified')}
+                      </Select.Trigger>
+                      <Select.Content role="listbox">
+                        <Select.Group>
+                          <Select.Item value="" label={t('unspecified')} />
+                          {#each writeReviewSectionOptions as sectionNo (sectionNo)}
+                            <Select.Item
+                              value={String(sectionNo)}
+                              label={t('sectionNo', { no: sectionNo })}
+                            />
+                          {/each}
+                        </Select.Group>
+                      </Select.Content>
+                    </Select.Root>
                   </div>
                 </div>
               </div>
-              <div class="mt-4">
+              <div class="flex items-center justify-between gap-8">
+                <p class="text-sm font-normal md:hidden">{t('rateCourse')}</p>
+                <div class="flex gap-2 md:gap-0">
+                  {#each [1, 2, 3, 4, 5] as value (value)}
+                    <button
+                      class="flex h-10 w-6 items-center justify-center md:w-10"
+                      type="button"
+                      onclick={(event) => onStarClick(value, event)}
+                      aria-label={t('rateStars', { value })}
+                    >
+                      {#if getStarState(value) === 'half'}
+                        <span class="relative inline-flex">
+                          <Star size={26} class="text-on-surface-disabled" />
+                          <span class="absolute inset-0 w-1/2 overflow-hidden">
+                            <Star size={26} class="text-primary fill-current" />
+                          </span>
+                        </span>
+                      {:else}
+                        <Star
+                          size={26}
+                          class={getStarState(value) === 'full'
+                            ? 'text-primary fill-current'
+                            : 'text-on-surface-disabled'}
+                        />
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            </div>
+            <div class="mt-4">
+              {#if isLoggedIn}
                 <MarkdownEditor
                   bind:this={reviewEditor}
                   bind:value={reviewContent}
                   placeholder={t('reviewPlaceholder')}
                 />
-              </div>
-              <div class="mt-4 flex justify-end">
-                <Button
-                  size="sm"
-                  variant="solid"
-                  color="secondary"
-                  class="bg-primary-container text-primary hover:ring-primary-container w-full gap-2 md:w-auto"
-                  onclick={handleSubmitReview}
-                  disabled={reviewSubmitting}
+              {:else}
+                <div
+                  class="border-surface-container-high bg-surface rounded-xl border"
                 >
-                  {reviewSubmitting ? t('submitting') : t('submitReview')}
-                  <Send size={14} />
-                </Button>
-              </div>
-            </section>
-          {/if}
+                  <div
+                    class="border-surface-container-high h-12 border-b"
+                  ></div>
+                  <div
+                    class="flex min-h-36 flex-col justify-center gap-1 px-6 py-10"
+                  >
+                    <p class="text-on-surface text-lg font-medium md:text-2xl">
+                      {t('loginToReviewTitle')}
+                    </p>
+                    <p class="text-primary text-xs md:text-sm">
+                      {t('loginToReviewDescription')}
+                    </p>
+                  </div>
+                </div>
+              {/if}
+            </div>
+            <div class="mt-4 flex justify-end">
+              <Button
+                size="sm"
+                variant="solid"
+                color="secondary"
+                class="bg-primary-container text-primary hover:ring-primary-container w-full gap-2 md:w-auto"
+                onclick={handleSubmitReview}
+                disabled={reviewSubmitting || !isLoggedIn}
+              >
+                {reviewSubmitting ? t('submitting') : t('submitReview')}
+                <Send size={14} />
+              </Button>
+            </div>
+          </section>
 
           <section class="text-on-surface mx-auto mt-8 w-full max-w-5xl">
             <div
@@ -1931,6 +1969,7 @@
               <div
                 class="mt-12 flex flex-col items-center justify-center gap-4 py-12 text-center"
               >
+                <!-- TODO: Remove hard-coded color -->
                 <NotebookPen
                   size={140}
                   strokeWidth={2.2}
@@ -2033,7 +2072,7 @@
           </section>
         </div>
       </div>
-      <div class="mt-auto w-full border-t bg-white">
+      <div class="bg-surface mt-auto w-full">
         <Footer />
       </div>
     </AppSidebar>
@@ -2051,10 +2090,10 @@
       transition:fade={{ duration: 200 }}
     >
       <div
-        class="custom-scrollbar relative flex max-h-[85vh] w-full max-w-[400px] flex-col overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl"
+        class="custom-scrollbar bg-surface-bright relative flex max-h-[85vh] w-full max-w-[400px] flex-col overflow-y-auto rounded-3xl p-6 shadow-2xl"
       >
         <button
-          class="absolute top-7 right-5 bg-white"
+          class="bg-surface-bright absolute top-7 right-5"
           onclick={() => (activeModal = null)}
         >
           <X size={20} strokeWidth={2.5} />

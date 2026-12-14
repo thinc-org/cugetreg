@@ -37,7 +37,10 @@
 
 {#if show}
 	<div
-		class={cn('fixed top-0 left-0 z-50 m-0 h-screen w-screen overflow-y-auto p-0', dim && 'bg-black/40')}
+		class={cn(
+			'fixed top-0 left-0 z-50 m-0 h-screen w-screen overflow-y-auto p-0',
+			dim && 'bg-black/40'
+		)}
 		onclick={handleClick}
 		onkeydown={handleKeydown}
 		tabindex="0"

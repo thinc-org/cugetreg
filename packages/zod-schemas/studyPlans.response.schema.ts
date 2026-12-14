@@ -1,6 +1,11 @@
 import z from "zod";
 
-import { faculty, nonGradeLetter, semester, studyProgram } from "./constants.js";
+import {
+  faculty,
+  nonGradeLetter,
+  semester,
+  studyProgram,
+} from "./constants.js";
 
 export const StudyPlanSchema = z.object({
   id: z.string(),

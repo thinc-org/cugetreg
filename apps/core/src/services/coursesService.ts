@@ -243,7 +243,11 @@ async function getFavoriteCourses(
   };
 }
 
-const SEMESTER_RANK: Record<string, number> = { FIRST: 1, SECOND: 2, SUMMER: 3 };
+const SEMESTER_RANK: Record<string, number> = {
+  FIRST: 1,
+  SECOND: 2,
+  SUMMER: 3,
+};
 
 //1.3 Get Course Detail
 async function getCourseDetail(

@@ -122,7 +122,7 @@
   }
 
   const filters = $derived<{ value: Filter; label: string; class: string }[]>([
-    { value: 'all', label: tr('filterAll'), class: 'border-[#353745]' },
+    { value: 'all', label: tr('filterAll'), class: 'border-on-surface' },
     { value: 'gened', label: tr('filterGened'), class: 'border-yellow-500' },
     {
       value: 'elective',
@@ -202,10 +202,10 @@
 
 <Popover.Root bind:open>
   <Popover.Trigger
-    class="study-plan-screenshot-ignore flex h-[91px] w-[195px] flex-col items-center justify-center gap-2 rounded-[15px] border-2 border-[#4A70C6] bg-white text-[#353745] transition-colors hover:bg-blue-50"
+    class="study-plan-screenshot-ignore border-primary bg-surface text-on-surface hover:bg-primary-container flex h-[91px] w-[195px] flex-col items-center justify-center gap-2 rounded-[15px] border-2 transition-colors"
     onclick={onTriggerClick}
   >
-    <Plus size={32} strokeWidth={2.5} class="text-[#4A70C6]" />
+    <Plus size={32} strokeWidth={2.5} class="text-primary" />
     <span class="text-[14px] font-medium">{tr('addCourse')}</span>
   </Popover.Trigger>
   <Popover.Portal>
@@ -214,14 +214,14 @@
       align="start"
       sideOffset={16}
       collisionPadding={16}
-      class="z-50 flex max-h-[min(480px,var(--bits-floating-available-height))] w-[min(400px,calc(100vw-32px))] flex-col gap-4 rounded-[16px] border border-neutral-300 bg-white p-6 text-[#353745] shadow-lg"
+      class="bg-surface text-on-surface z-50 flex max-h-[min(480px,var(--bits-floating-available-height))] w-[min(400px,calc(100vw-32px))] flex-col gap-4 rounded-[16px] border border-neutral-300 p-6 shadow-lg"
     >
       <div class="flex items-center justify-between">
-        <h2 class="text-[20px] font-bold text-[#4A70C6]">
+        <h2 class="text-primary text-[20px] font-bold">
           {tr('selectCourse')}
         </h2>
         <Popover.Close
-          class="flex size-8 items-center justify-center transition-colors hover:text-black"
+          class="flex size-8 items-center justify-center transition-colors hover:opacity-70"
           aria-label={tr('close')}
         >
           <X size={24} strokeWidth={1.5} />
@@ -229,7 +229,7 @@
       </div>
 
       <div
-        class="flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
+        class="dark:bg-warning/10 dark:text-on-warning-container flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
       >
         <TriangleAlert size={16} class="mt-0.5 shrink-0" />
         <span>{tr('offeringWarning')}</span>
@@ -242,7 +242,7 @@
             class={cn(
               'shrink-0 rounded-[8px] border-2 px-3 py-0.5 text-[14px] font-medium whitespace-nowrap transition-colors',
               item.class,
-              filter === item.value ? 'bg-neutral-100' : 'bg-white',
+              filter === item.value ? 'bg-neutral-100' : 'bg-surface',
             )}
             aria-pressed={filter === item.value}
             onclick={() => (filter = item.value)}
@@ -275,7 +275,7 @@
           {#each results as course (course.course.courseNo)}
             <button
               type="button"
-              class="flex w-full shrink-0 flex-col rounded-[16px] border-2 border-[#4A70C6] px-5 py-4 text-left hover:bg-blue-50"
+              class="border-primary hover:bg-primary-container flex w-full shrink-0 flex-col rounded-[16px] border-2 px-5 py-4 text-left"
               onclick={() => {
                 onSelectCourse(course.course.courseNo, course.course.genEdType);
                 open = false;

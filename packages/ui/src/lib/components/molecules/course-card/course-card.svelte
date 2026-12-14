@@ -133,7 +133,7 @@
 		</div>
 	</div>
 	<div class="flex flex-col gap-2">
-		<div class="text-caption flex flex-row items-center font-normal text-neutral-400">
+		<div class="text-caption flex flex-row items-center font-normal text-neutral-500">
 			<span>{t('credits', { credit: course?.credit ?? '' })}</span>
 			<Dot color="#EDEDF1" size="16" />
 

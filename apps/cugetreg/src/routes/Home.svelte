@@ -933,8 +933,9 @@
               </span>
             </div>
             {#if lastUpdatedLabel}
-              <span class="shrink-0 whitespace-nowrap">
-                {t('lastUpdated')}&nbsp;&nbsp;{lastUpdatedLabel}
+              <span class="shrink-0 text-right">
+                {t('lastUpdated')}<br />
+                {lastUpdatedLabel}
               </span>
             {/if}
           </div>

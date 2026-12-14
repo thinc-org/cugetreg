@@ -90,21 +90,23 @@
 
 <section
   class={cn(
-    'overflow-hidden rounded-[12px] border border-[#DFEDFD] bg-white',
+    'border-primary-container bg-surface overflow-hidden rounded-[12px] border',
     className,
   )}
 >
   <button
     type="button"
-    class="flex w-full items-center justify-between gap-4 bg-[#DFEDFD] px-6 py-4 text-left"
+    class="bg-primary-container flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
     aria-expanded={open}
     onclick={() => (open = !open)}
   >
-    <h2 class="text-[20px] font-bold text-[#324376]">{TermName}</h2>
+    <h2 class="text-on-primary-container text-[20px] font-bold">
+      {TermName}
+    </h2>
     <div
-      class="flex flex-1 items-center justify-end gap-8 text-[15px] font-medium text-[#324376]"
+      class="text-on-primary-container flex flex-1 items-center justify-end gap-8 text-[15px] font-medium"
     >
-      <p class="rounded-full bg-white px-4 py-1.5">
+      <p class="bg-surface rounded-full px-4 py-1.5">
         {t('totalCredits', {
           credit: totalCredits,
         })}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}

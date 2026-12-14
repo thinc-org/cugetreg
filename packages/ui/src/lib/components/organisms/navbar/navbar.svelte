@@ -160,7 +160,7 @@
 		{#each navItems as { name, route }, i (i)}
 			<a
 				class={cn(
-					'text-button1 cursor-pointer text-center font-medium text-nowrap text-neutral-500 hover:text-neutral-800 xl:w-32',
+					'text-button1 cursor-pointer text-center font-medium text-nowrap text-neutral-500 hover:text-neutral-800',
 					$page.url.pathname === resolve(route as any) && 'text-primary'
 				)}
 				href={resolve(route as any)}

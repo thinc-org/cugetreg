@@ -61,6 +61,9 @@ export const sortBy = z.enum([
 export const reviewSortBy = z.enum(["DATE_CREATE", "NAME", "RATING"]);
 export const sortOrder = z.enum(["asc", "desc"]);
 export const semester = z.enum(["FIRST", "SECOND", "SUMMER"]);
+// Satisfactory / Unsatisfactory — pass/fail outcomes for S/U-graded courses,
+// never GPA-weighted (distinct from a withheld/ungraded item).
+export const nonGradeLetter = z.enum(["S", "U"]);
 export const visible = z.enum(["PUB", "PVT"]);
 export const reviewStatus = z.enum(["PENDING", "APPROVED", "REJECTED"]);
 export const vote = z.enum(["L", "D"]);

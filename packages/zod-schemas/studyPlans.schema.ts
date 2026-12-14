@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { faculty, semester, studyProgram } from "./constants.js";
+import { faculty, nonGradeLetter, semester, studyProgram } from "./constants.js";
 
 export const CreateStudyPlanBodySchema = z
   .object({
@@ -151,6 +151,8 @@ export const UpdateGradesBodySchema = z
             expectedGrade: gradeValue,
             // W (withdrawal) — distinct from isGraded; never counted in credit or GPA sums.
             isWithdrawn: z.boolean().optional().default(false),
+            // S/U outcome — mutually exclusive with isGraded; never GPA-weighted.
+            nonGradeLetter: nonGradeLetter.nullable().optional().default(null),
           })
           .strict(),
       )

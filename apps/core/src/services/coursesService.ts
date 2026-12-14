@@ -243,6 +243,8 @@ async function getFavoriteCourses(
   };
 }
 
+const SEMESTER_RANK: Record<string, number> = { FIRST: 1, SECOND: 2, SUMMER: 3 };
+
 //1.3 Get Course Detail
 async function getCourseDetail(
   query: GetCourseDetailQuerySchema,
@@ -250,7 +252,7 @@ async function getCourseDetail(
 ) {
   const { studyProgram, academicYear, semester } = query;
 
-  const course = await prisma.course.findFirst({
+  let course = await prisma.course.findFirst({
     where: {
       courseNo,
       studyProgram: mapStudyProgram(studyProgram),
@@ -262,6 +264,25 @@ async function getCourseDetail(
       sections: { include: { classes: true } },
     },
   });
+
+  // The requested term (e.g. a future year a study plan projects forward to)
+  // may not be scraped yet — fall back to the course's most recent offering
+  // under the same study program instead of 404ing.
+  if (!course) {
+    const offerings = await prisma.course.findMany({
+      where: { courseNo, studyProgram: mapStudyProgram(studyProgram) },
+      include: {
+        courseInfo: true,
+        sections: { include: { classes: true } },
+      },
+    });
+    course =
+      offerings.sort(
+        (a, b) =>
+          b.academicYear - a.academicYear ||
+          SEMESTER_RANK[b.semester]! - SEMESTER_RANK[a.semester]!,
+      )[0] ?? null;
+  }
 
   if (!course) {
     throw new Error("Course not found");

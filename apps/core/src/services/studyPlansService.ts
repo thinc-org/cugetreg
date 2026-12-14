@@ -38,6 +38,7 @@ function toPlanItemResponse(
     isGraded: item.isGraded,
     expectedGrade: formatDecimal(item.expectedGrade),
     isWithdrawn: item.isWithdrawn,
+    nonGradeLetter: item.nonGradeLetter,
     itemOrder: item.itemOrder,
     course: {
       abbrName: item.courseInfo.abbrName,
@@ -629,11 +630,6 @@ export const studyPlansService = {
       if (!item || item.planId !== planId) {
         throw new Error("ITEM_NOT_FOUND");
       }
-      // A course the curriculum requires is locked — only items the student
-      // added themselves (no requirementId) can be removed.
-      if (item.requirementId) {
-        throw new Error("ITEM_REQUIRED_BY_CURRICULUM");
-      }
       await tx.studyPlanItem.delete({ where: { id: itemId } });
     });
   },
@@ -722,6 +718,7 @@ export const studyPlansService = {
             isGraded: i.isGraded,
             expectedGrade: formatDecimal(i.expectedGrade),
             isWithdrawn: i.isWithdrawn,
+            nonGradeLetter: i.nonGradeLetter,
           })),
           termCredit: termCredit.toFixed(1),
           termGpa:
@@ -790,6 +787,7 @@ export const studyPlansService = {
                 isGraded: i.isGraded,
                 expectedGrade: i.expectedGrade,
                 isWithdrawn: i.isWithdrawn,
+                nonGradeLetter: i.nonGradeLetter,
               },
             }),
           ),

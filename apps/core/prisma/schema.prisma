@@ -5,9 +5,9 @@
 // Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client"
+  provider        = "prisma-client"
   previewFeatures = ["typedSql", "postgresqlExtensions"]
-  output   = "../src/generated/prisma"
+  output          = "../src/generated/prisma"
 }
 
 datasource db {
@@ -69,7 +69,6 @@ model CourseInfo {
   // Facet filter on the course list/search endpoint (getCourseList.sql
   // `WHERE ci.faculty = ANY(...)`) — plain btree, equality/ANY lookup.
   @@index([faculty])
-
   // Course search (getCourseList.sql `... ILIKE $8`) uses leading-wildcard
   // '%query%' patterns, which a plain btree index cannot use at all — these
   // GIN trigram indexes let Postgres use an index scan for ILIKE instead of
@@ -77,7 +76,6 @@ model CourseInfo {
   @@index([abbrName(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([courseNameEn(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([courseNameTh(ops: raw("gin_trgm_ops"))], type: Gin)
-
   @@map("course_info")
 }
 
@@ -115,12 +113,10 @@ model Course {
   sections Section[]
 
   @@unique([studyProgram, academicYear, semester, courseNo], name: "course_unique")
-
   // Course search (getCourseList.sql `c.course_no ILIKE $8`) — leading-wildcard,
   // not covered by the composite unique index above (course_no isn't the
   // leading column there).
   @@index([courseNo(ops: raw("gin_trgm_ops"))], type: Gin)
-
   @@map("course")
 }
 
@@ -300,13 +296,16 @@ model StudyPlanItem {
   categoryId String?       @map("category_id")
   category   PlanCategory? @relation(fields: [categoryId], references: [id])
 
-  requirementId String?               @map("requirement_id")
+  requirementId String?                @map("requirement_id")
   requirement   CurriculumRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
 
-  isGraded      Boolean @default(false) @map("is_graded")
-  expectedGrade Decimal @default(0) @map("expected_grade")
+  isGraded       Boolean         @default(false) @map("is_graded")
+  expectedGrade  Decimal         @default(0) @map("expected_grade")
   // W (withdrawal) — distinct from isGraded; excluded from both credit and GPA sums.
-  isWithdrawn   Boolean @default(false) @map("is_withdrawn")
+  isWithdrawn    Boolean         @default(false) @map("is_withdrawn")
+  // S/U outcome for pass/fail-graded courses — mutually exclusive with isGraded
+  // (never GPA-weighted) and with isWithdrawn.
+  nonGradeLetter NonGradeLetter? @map("non_grade_letter")
 
   itemOrder String @default("0|hzzzzz:") @map("item_order")
 
@@ -427,6 +426,15 @@ enum Semester {
   SUMMER
 
   @@map("semester")
+}
+
+/// Satisfactory / Unsatisfactory outcome for S/U-graded courses — never
+/// GPA-weighted, distinct from a withheld/ungraded item.
+enum NonGradeLetter {
+  S
+  U
+
+  @@map("non_grade_letter")
 }
 
 /// Study Program System
@@ -623,8 +631,8 @@ model Review {
 
   sectionNo Int? @map("section_no")
 
-  content  String
-  rating   Int
+  content String
+  rating  Int
 
   status          ReviewStatus @default(PENDING)
   rejectionReason String?      @map("rejection_reason")
@@ -635,9 +643,9 @@ model Review {
   // Relations
   votes ReviewVote[]
 
+  @@unique([courseNo, userId])
   @@index([courseNo, status, academicYear, semester])
   @@index([courseNo, status, createdAt(sort: Desc), id(sort: Desc)])
-  @@unique([courseNo,userId])
   @@map("review")
 }
 
@@ -737,9 +745,9 @@ model ScheduleEntry {
   preset   SchedulePreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
 
   type          EntryType
-  daysOfWeek    Int[]   @map("days_of_week")
+  daysOfWeek    Int[]     @map("days_of_week")
   time          String?
-  intervalHours Int?    @map("interval_hours")
+  intervalHours Int?      @map("interval_hours")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")

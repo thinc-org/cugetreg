@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { faculty, semester, studyProgram } from "./constants.js";
+import { faculty, nonGradeLetter, semester, studyProgram } from "./constants.js";
 
 export const StudyPlanSchema = z.object({
   id: z.string(),
@@ -59,6 +59,7 @@ export const PlanItemSchema = z.object({
   isGraded: z.boolean(),
   expectedGrade: z.string(),
   isWithdrawn: z.boolean(),
+  nonGradeLetter: nonGradeLetter.nullable(),
   itemOrder: z.string(),
   course: z.object({
     abbrName: z.string(),
@@ -120,6 +121,7 @@ export const TermGradeSchema = z.object({
       isGraded: z.boolean(),
       expectedGrade: z.string(),
       isWithdrawn: z.boolean(),
+      nonGradeLetter: nonGradeLetter.nullable(),
     }),
   ),
   termCredit: z.string(),

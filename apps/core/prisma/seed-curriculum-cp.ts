@@ -19,6 +19,7 @@ const CATEGORY = {
   elective: "cp-cat-elective",
   gened: "cp-cat-gened",
   free: "cp-cat-free",
+  interdisciplinary: "cp-cat-interdisciplinary",
 } as const;
 
 interface RequiredCourse {
@@ -168,9 +169,10 @@ const TERMS: Term[] = [
     yearOfStudy: 3,
     semester: Semester.SECOND,
     required: [{ courseNo: "5500308", name: "TECH WRIT ENG", credit: 3 }],
-    // Study Abroad for 21st Century Skill I (3) + APPROVED ELECTIVES (3) +
-    // ELECTIVE (3) = 9 elective; FREE ELECTIVE = 3.
-    categoryCredits: { elective: 9, free: 3 },
+    // APPROVED ELECTIVES (3) + ELECTIVE (3) = 6 elective; Study Abroad for
+    // 21st Century Skill I (3) is its own interdisciplinary category;
+    // FREE ELECTIVE = 3.
+    categoryCredits: { elective: 6, interdisciplinary: 3, free: 3 },
   },
   {
     yearOfStudy: 3,
@@ -191,9 +193,10 @@ const TERMS: Term[] = [
     yearOfStudy: 4,
     semester: Semester.SECOND,
     required: [{ courseNo: "2110489", name: "Capstone Project II", credit: 3 }],
-    // Study Abroad for 21st Century Skill I (3) + 2x APPROVED ELECTIVES (3
-    // each) = 9 elective; FREE ELECTIVE = 3.
-    categoryCredits: { elective: 9, free: 3 },
+    // 2x APPROVED ELECTIVES (3 each) = 6 elective; Study Abroad for 21st
+    // Century Skill I (3) is its own interdisciplinary category;
+    // FREE ELECTIVE = 3.
+    categoryCredits: { elective: 6, interdisciplinary: 3, free: 3 },
   },
 ];
 

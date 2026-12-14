@@ -144,12 +144,12 @@
 </script>
 
 <div
-  class="flex h-full flex-col gap-6 overflow-y-auto bg-white px-6 py-8 md:px-12"
+  class="bg-surface flex h-full flex-col gap-6 overflow-y-auto px-6 py-8 md:px-12"
 >
   <div class="flex items-center justify-between">
     <a
       href={`/study-plan?planId=${data.planId}`}
-      class="flex items-center gap-2 text-xl font-bold text-black"
+      class="text-on-surface flex items-center gap-2 text-xl font-bold"
     >
       <ChevronLeft size={24} />
       {t('calculateGrade')}
@@ -162,17 +162,21 @@
   <div class="flex flex-col gap-10">
     {#each years as [year, terms] (year)}
       <section class="flex flex-col gap-4">
-        <h2 class="text-2xl font-bold text-black">{t('year', { year })}</h2>
+        <h2 class="text-on-surface text-2xl font-bold">
+          {t('year', { year })}
+        </h2>
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {#each terms as term (term.semester)}
-            <div class="flex flex-col rounded-[12px] border border-[#DFEDFD]">
+            <div
+              class="border-primary-container flex flex-col rounded-[12px] border"
+            >
               <div
-                class="flex items-center justify-between bg-[#DFEDFD] px-6 py-4"
+                class="bg-primary-container flex items-center justify-between px-6 py-4"
               >
-                <h3 class="text-[20px] font-bold text-[#324376]">
+                <h3 class="text-on-primary-container text-[20px] font-bold">
                   {SEMESTER_LABEL[term.semester]()}
                 </h3>
-                <span class="rounded-full bg-white px-4 py-1.5 text-[15px]">
+                <span class="bg-surface rounded-full px-4 py-1.5 text-[15px]">
                   {t('totalCredits', { credit: term.termCredit })}
                 </span>
               </div>
@@ -239,14 +243,14 @@
   </div>
 
   <div class="flex flex-col items-center gap-1 pt-6 pb-10">
-    <p class="text-lg font-bold text-[#4A70C6]">
+    <p class="text-primary text-lg font-bold">
       GPAX <span>{data.grades.gpax?.toFixed(2) ?? '-'}</span>
     </p>
-    <p class="text-sm text-gray-500">
+    <p class="text-sm text-neutral-500">
       {t('totalCredits', { credit: data.grades.totalCredit })}
     </p>
     {#if gpaxStateMessage(data.grades.gpax)}
-      <p class="mt-1 text-base font-bold text-[#4A70C6]">
+      <p class="text-primary mt-1 text-base font-bold">
         {gpaxStateMessage(data.grades.gpax)}
       </p>
     {/if}

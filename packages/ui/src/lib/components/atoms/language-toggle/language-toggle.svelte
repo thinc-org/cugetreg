@@ -27,7 +27,7 @@
 			onclick={() => locale.set(option)}
 			class={cn(
 				'rounded-button text-button2 h-full cursor-pointer px-2 font-medium text-neutral-500 transition-colors hover:text-neutral-800',
-				locale.current === option && 'bg-primary text-white hover:text-white'
+				locale.current === option && 'bg-primary text-on-primary hover:text-on-primary'
 			)}
 		>
 			{option.toUpperCase()}

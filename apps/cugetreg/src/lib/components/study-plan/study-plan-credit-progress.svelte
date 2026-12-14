@@ -23,12 +23,14 @@
 </script>
 
 <div class={cn('flex w-full flex-col gap-2', className)}>
-  <div class="flex items-center justify-between text-sm text-[#353745]">
+  <div class="text-on-surface flex items-center justify-between text-sm">
     <span>{label}</span>
     <span>{current}/{target}</span>
   </div>
 
-  <div class="relative flex h-2 w-full justify-start rounded-full bg-[#D6D7E1]">
+  <div
+    class="relative flex h-2 w-full justify-start rounded-full bg-neutral-200"
+  >
     <div
       class="h-full rounded-full"
       style:width={`${progress}%`}

@@ -81,26 +81,29 @@
   // Design tokens: pastel fill + saturated border per course colour.
   // "none" (no category picked yet) is a distinct neutral grey so it never
   // looks like it's already labelled with the first real category.
+  // All but "none" are a fixed pastel fill that doesn't follow page theme, so
+  // their text stays the fixed dark colour too. "none" uses the theme's own
+  // neutral surface, so its text must flip with it to stay legible.
   const colorClass = $derived(
     {
-      pink: 'border-[#C7117F] bg-[#FDD8EE]',
-      purple: 'border-[#8170F1] bg-[#DCD7FF]',
-      mint: 'border-[#2BD6AD] bg-[#D9FFF6]',
-      yellow: 'border-[#E39600] bg-[#FFF3D2]',
-      blue: 'border-[#2B7FD6] bg-[#D9EEFF]',
-      orange: 'border-[#E35600] bg-[#FFE3D2]',
-      teal: 'border-[#0E9488] bg-[#D2F5F1]',
-      rose: 'border-[#E0266E] bg-[#FFD9E8]',
-      lime: 'border-[#6B9E00] bg-[#EAF7CE]',
-      indigo: 'border-[#4F46E5] bg-[#E0E0FD]',
-      none: 'border-neutral-300 bg-neutral-100',
+      pink: 'border-[#C7117F] bg-[#FDD8EE] text-[#353745]',
+      purple: 'border-[#8170F1] bg-[#DCD7FF] text-[#353745]',
+      mint: 'border-[#2BD6AD] bg-[#D9FFF6] text-[#353745]',
+      yellow: 'border-[#E39600] bg-[#FFF3D2] text-[#353745]',
+      blue: 'border-[#2B7FD6] bg-[#D9EEFF] text-[#353745]',
+      orange: 'border-[#E35600] bg-[#FFE3D2] text-[#353745]',
+      teal: 'border-[#0E9488] bg-[#D2F5F1] text-[#353745]',
+      rose: 'border-[#E0266E] bg-[#FFD9E8] text-[#353745]',
+      lime: 'border-[#6B9E00] bg-[#EAF7CE] text-[#353745]',
+      indigo: 'border-[#4F46E5] bg-[#E0E0FD] text-[#353745]',
+      none: 'border-neutral-300 bg-neutral-100 text-on-surface',
     }[color],
   );
 </script>
 
 <article
   class={cn(
-    'relative flex h-[91px] w-[195px] flex-col justify-center gap-0.5 rounded-[15px] border-2 px-4 py-3 text-[#353745]',
+    'relative flex h-[91px] w-[195px] flex-col justify-center gap-0.5 rounded-[15px] border-2 px-4 py-3',
     colorClass,
     className,
   )}
@@ -108,7 +111,7 @@
   {#if removable}
     <button
       type="button"
-      class="study-plan-screenshot-ignore absolute top-3 right-3 flex size-5 items-center justify-center text-[#353745] transition-colors hover:text-black"
+      class="study-plan-screenshot-ignore absolute top-3 right-3 flex size-5 items-center justify-center text-current transition-colors hover:opacity-70"
       aria-label={t('removeCourse')}
       onclick={onRemove}
     >
@@ -137,7 +140,7 @@
         }}
       >
         <Popover.Trigger
-          class="study-plan-screenshot-ignore flex shrink-0 items-center justify-center text-[#353745]/70 transition-colors hover:text-black"
+          class="study-plan-screenshot-ignore flex shrink-0 items-center justify-center text-current/70 transition-colors hover:text-current"
           aria-label={t('labelCourse')}
         >
           <Tag size={14} strokeWidth={2.5} />
@@ -146,7 +149,7 @@
           <Popover.Content
             side="bottom"
             sideOffset={8}
-            class="z-50 flex w-48 flex-col gap-2 rounded-[12px] border border-neutral-300 bg-white p-3 text-xs text-[#353745] shadow-lg"
+            class="bg-surface text-on-surface z-50 flex w-48 flex-col gap-2 rounded-[12px] border border-neutral-300 p-3 text-xs shadow-lg"
           >
             <span class="font-medium">{t('category')}</span>
             <select
@@ -160,7 +163,7 @@
             </select>
             <button
               type="button"
-              class="mt-1 rounded-lg bg-[#4A70C6] py-1.5 text-white"
+              class="bg-primary text-on-primary mt-1 rounded-lg py-1.5"
               onclick={confirmLabel}
             >
               {t('save')}

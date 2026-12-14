@@ -123,9 +123,9 @@
           <Popover.Content
             side="right"
             sideOffset={8}
-            class="z-50 flex w-56 flex-col gap-2 rounded-[12px] border border-neutral-300 bg-white p-3 text-xs shadow-lg"
+            class="bg-surface z-50 flex w-56 flex-col gap-2 rounded-[12px] border border-neutral-300 p-3 text-xs shadow-lg"
           >
-            <span class="font-medium text-[#353745]">{t('addToTerm')}</span>
+            <span class="text-on-surface font-medium">{t('addToTerm')}</span>
             <select
               bind:value={pickYear}
               class="rounded-lg border border-neutral-200 p-1"
@@ -145,7 +145,7 @@
             </select>
             <button
               type="button"
-              class="mt-1 rounded-lg bg-[#4A70C6] py-1.5 text-white"
+              class="bg-primary text-on-primary mt-1 rounded-lg py-1.5"
               onclick={confirmAdd}
             >
               {t('confirm')}

@@ -920,7 +920,7 @@
   }
 </script>
 
-<div class="relative flex h-full flex-col overflow-hidden bg-white">
+<div class="bg-surface relative flex h-full flex-col overflow-hidden">
   <div class="relative flex flex-1 overflow-hidden">
     <AppSidebar
       showSidebar={!isMobile}
@@ -937,7 +937,7 @@
               isActive={sidebarExpanded && activePanel === 'sidebar'}
               size="lg"
               tooltipContent={t('menu')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! ring-0 transition-all [&>svg]:size-5!"
             >
               <Menu size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -950,7 +950,7 @@
               isActive={activePanel === 'credit_only'}
               size="lg"
               tooltipContent={t('credits')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
             >
               <Calculator size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -963,7 +963,7 @@
               isActive={activePanel === 'favorite_only'}
               size="lg"
               tooltipContent={t('favoriteCourses')}
-              class="mx-auto size-12! justify-center rounded-xl p-0! transition-all data-[active=true]:bg-[#E9EEF6] data-[active=true]:text-[#004494] [&>svg]:size-5!"
+              class="data-[active=true]:bg-primary-low data-[active=true]:text-on-primary-low mx-auto size-12! justify-center rounded-xl p-0! transition-all [&>svg]:size-5!"
             >
               <BookMarked size="20" strokeWidth={2.5} />
             </Sidebar.MenuButton>
@@ -1000,7 +1000,7 @@
             </div>
           </div>
           <div
-            class="mb-6 flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
+            class="dark:bg-warning/10 dark:text-on-warning-container mb-6 flex items-start gap-1.5 rounded-[8px] bg-amber-50 px-3 py-2 text-[12px] text-amber-700"
           >
             <TriangleAlert size={16} class="mt-0.5 shrink-0" />
             <span>{t('checkSemesterWarning')}</span>
@@ -1012,15 +1012,17 @@
         {/if}
       {/snippet}
 
-      <div class="flex min-h-full flex-col gap-4 bg-white px-6 py-5 md:px-12">
+      <div class="bg-surface flex min-h-full flex-col gap-4 px-6 py-5 md:px-12">
         <div class="flex flex-col gap-3">
           <div class="flex flex-row justify-between gap-6">
-            <h1 class="text-3xl font-bold text-black">{t('planStudy')}</h1>
+            <h1 class="text-on-surface text-3xl font-bold">
+              {t('planStudy')}
+            </h1>
 
             <div class="flex flex-wrap gap-3">
               {#if data.detail}
                 <Button
-                  class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+                  class="bg-primary text-on-primary hover:ring-primary"
                   onclick={() =>
                     goto(`/study-plan/grades?planId=${data.detail?.plan.id}`)}
                 >
@@ -1035,7 +1037,7 @@
               class="flex w-full flex-row items-center justify-between gap-6"
             >
               <div
-                class="flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px] text-black"
+                class="text-on-surface flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px]"
               >
                 <p class="shrink-0">{planFaculty.th}</p>
               </div>
@@ -1073,11 +1075,11 @@
           {@render CreatePlanForm(true)}
         {:else if !data.detail}
           <div
-            class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-gray-500"
+            class="flex flex-1 flex-col items-center justify-center gap-4 py-20 text-center text-neutral-500"
           >
             <p>{t('noPlanYet')}</p>
             <Button
-              class="bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              class="bg-primary text-on-primary hover:ring-primary"
               onclick={openCreate}
             >
               {t('createPlan')}
@@ -1087,7 +1089,7 @@
           <div class="flex flex-col gap-10" bind:this={planContentDiv}>
             {#each years as studyYear (studyYear.year)}
               <section class="flex flex-col gap-4">
-                <h2 class="text-2xl font-bold text-black">
+                <h2 class="text-on-surface text-2xl font-bold">
                   {t('yearLabel', {
                     year: studyYear.year,
                     academicYear: academicYearForYear(studyYear.year),
@@ -1124,7 +1126,7 @@
               <button
                 type="button"
                 disabled={changingTermCount}
-                class="flex flex-1 items-center justify-between rounded-[12px] border border-[#DFEDFD] bg-[#DFEDFD] px-8 py-5 text-[18px] font-bold text-[#324376] disabled:opacity-50"
+                class="border-primary-container bg-primary-container text-on-primary-container flex flex-1 items-center justify-between rounded-[12px] border px-8 py-5 text-[18px] font-bold disabled:opacity-50"
                 onclick={addTerm}
               >
                 {t('addTerm')}
@@ -1134,7 +1136,7 @@
                 <button
                   type="button"
                   disabled={changingTermCount}
-                  class="flex flex-1 items-center justify-between rounded-[12px] border border-red-200 bg-red-50 px-8 py-5 text-[18px] font-bold text-red-600 disabled:opacity-50"
+                  class="border-error-container bg-error-container/20 text-on-error-container flex flex-1 items-center justify-between rounded-[12px] border px-8 py-5 text-[18px] font-bold disabled:opacity-50"
                   onclick={removeTerm}
                 >
                   {t('removeLastTerm')}
@@ -1156,7 +1158,7 @@
       onkeydown={(e) => e.key === 'Escape' && (creating = false)}
     >
       <div
-        class="flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-2xl bg-white p-8"
+        class="bg-surface flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-2xl p-8"
         role="dialog"
         aria-modal="true"
         tabindex="-1"
@@ -1231,40 +1233,42 @@
       : ''}"
   >
     {#if fullPage}
-      <BookMarked size={48} class="text-[#4A70C6]" />
+      <BookMarked size={48} class="text-primary" />
       <div class="text-center">
-        <h2 class="text-xl font-bold text-black">{t('createPlanHeading')}</h2>
-        <p class="mt-1 text-sm text-gray-500">
+        <h2 class="text-on-surface text-xl font-bold">
+          {t('createPlanHeading')}
+        </h2>
+        <p class="mt-1 text-sm text-neutral-500">
           {t('createPlanDescription')}
         </p>
       </div>
     {:else}
-      <h2 class="self-start text-xl font-bold text-black">
+      <h2 class="text-on-surface self-start text-xl font-bold">
         {t('createPlanTitle')}
       </h2>
     {/if}
 
     <label class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">{t('planNameLabel')}</span>
+      <span class="text-on-surface text-sm">{t('planNameLabel')}</span>
       <Input
         bind:value={newName}
         maxlength={30}
         placeholder={t('planNamePlaceholder')}
       />
-      <span class="self-end text-xs text-gray-400">
+      <span class="self-end text-xs text-neutral-400">
         {newName.length}/30
       </span>
     </label>
 
     <div class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">{t('planKindLabel')}</span>
+      <span class="text-on-surface text-sm">{t('planKindLabel')}</span>
       <div class="flex gap-3">
         <Button
           variant={planKind === 'curriculum' ? 'solid' : 'outlined'}
           color="neutral"
           class={planKind === 'curriculum'
-            ? 'flex-1 bg-[#4A70C6] text-white'
-            : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+            ? 'bg-primary text-on-primary flex-1'
+            : 'text-primary ring-primary flex-1'}
           onclick={() => (planKind = 'curriculum')}
         >
           {t('planKindCurriculum')}
@@ -1273,8 +1277,8 @@
           variant={planKind === 'custom' ? 'solid' : 'outlined'}
           color="neutral"
           class={planKind === 'custom'
-            ? 'flex-1 bg-[#4A70C6] text-white'
-            : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+            ? 'bg-primary text-on-primary flex-1'
+            : 'text-primary ring-primary flex-1'}
           onclick={() => (planKind = 'custom')}
         >
           {t('planKindCustom')}
@@ -1283,15 +1287,15 @@
     </div>
 
     <div class="flex w-full flex-col gap-2">
-      <span class="text-sm text-[#353745]">{t('studyProgramLabel')}</span>
+      <span class="text-on-surface text-sm">{t('studyProgramLabel')}</span>
       <div class="flex gap-3">
         {#each STUDY_PROGRAMS as program (program)}
           <Button
             variant={newProgram === program ? 'solid' : 'outlined'}
             color="neutral"
             class={newProgram === program
-              ? 'flex-1 bg-[#4A70C6] text-white'
-              : 'flex-1 text-[#4A70C6] ring-[#4A70C6]'}
+              ? 'bg-primary text-on-primary flex-1'
+              : 'text-primary ring-primary flex-1'}
             onclick={() => {
               newProgram = program;
               newFaculty = '';
@@ -1306,10 +1310,10 @@
 
     {#if planKind === 'curriculum'}
       {#if !newProgram}
-        <p class="text-xs text-gray-400">{t('pleaseSelectProgramFirst')}</p>
+        <p class="text-xs text-neutral-400">{t('pleaseSelectProgramFirst')}</p>
       {:else}
         <label class="flex w-full flex-col gap-2">
-          <span class="text-sm text-[#353745]">{t('facultyLabel')}</span>
+          <span class="text-on-surface text-sm">{t('facultyLabel')}</span>
           <select
             bind:value={newFaculty}
             onchange={() => (newCurriculumId = '')}
@@ -1327,7 +1331,7 @@
 
       {#if newFaculty && curriculaInFaculty.length > 0}
         <label class="flex w-full flex-col gap-2">
-          <span class="text-sm text-[#353745]">{t('curriculumLabel')}</span>
+          <span class="text-on-surface text-sm">{t('curriculumLabel')}</span>
           <select
             bind:value={newCurriculumId}
             class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
@@ -1339,11 +1343,11 @@
           </select>
         </label>
       {:else if newFaculty}
-        <p class="text-xs text-gray-400">{t('noCurriculumInFaculty')}</p>
+        <p class="text-xs text-neutral-400">{t('noCurriculumInFaculty')}</p>
       {/if}
     {:else}
       <label class="flex w-full flex-col gap-2">
-        <span class="text-sm text-[#353745]">{t('facultyLabel')}</span>
+        <span class="text-on-surface text-sm">{t('facultyLabel')}</span>
         <select
           bind:value={newCustomFaculty}
           class="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
@@ -1358,7 +1362,7 @@
       </label>
 
       <label class="flex w-full flex-col gap-2">
-        <span class="text-sm text-[#353745]">{t('departmentLabel')}</span>
+        <span class="text-on-surface text-sm">{t('departmentLabel')}</span>
         <Input
           bind:value={newCustomDepartment}
           placeholder={t('departmentPlaceholder')}
@@ -1366,7 +1370,7 @@
       </label>
 
       <label class="flex w-full items-center justify-between gap-3">
-        <span class="text-sm text-[#353745]">{t('totalCreditLabel')}</span>
+        <span class="text-on-surface text-sm">{t('totalCreditLabel')}</span>
         <Input
           type="number"
           min="0"
@@ -1374,7 +1378,7 @@
           bind:value={newCreditTotal}
         />
       </label>
-      <p class="text-xs text-gray-400">
+      <p class="text-xs text-neutral-400">
         {t('addCategoriesLaterHint')}
       </p>
     {/if}
@@ -1391,7 +1395,7 @@
         </Button>
       {/if}
       <Button
-        class="flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+        class="bg-primary text-on-primary hover:ring-primary flex-1"
         disabled={!createReady || submitting}
         onclick={createPlan}
       >
@@ -1414,7 +1418,7 @@
         </h2>
         <ChevronDown
           size={20}
-          class="text-gray-400 transition-transform duration-200 {isCreditOpen
+          class="text-neutral-400 transition-transform duration-200 {isCreditOpen
             ? 'rotate-180'
             : ''}"
         />
@@ -1458,7 +1462,7 @@
                 {#if canEditCategories && !item.isTotal}
                   <button
                     type="button"
-                    class="text-xs text-red-500 hover:underline"
+                    class="text-error text-xs hover:underline"
                     onclick={() =>
                       requestDeleteCategory(item.categoryId, item.label)}
                   >
@@ -1492,7 +1496,7 @@
               <button
                 type="button"
                 disabled={!newCategoryName.trim() || addingCategory}
-                class="text-xs text-[#4A70C6] hover:underline disabled:opacity-50"
+                class="text-primary text-xs hover:underline disabled:opacity-50"
                 onclick={addCategory}
               >
                 {t('addCategory')}
@@ -1503,7 +1507,7 @@
 
         <div class="flex gap-7">
           <Button
-            class="h-12 flex-[2] bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+            class="bg-primary text-on-primary hover:ring-primary h-12 flex-[2]"
             onclick={() =>
               data.detail &&
               goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
@@ -1512,7 +1516,7 @@
           </Button>
           {#if editingCredits}
             <Button
-              class="h-12 flex-1 bg-[#4A70C6] text-white hover:ring-[#4A70C6]"
+              class="bg-primary text-on-primary hover:ring-primary h-12 flex-1"
               disabled={savingCredits}
               onclick={saveCredits}
             >
@@ -1522,7 +1526,7 @@
             <Button
               variant="outlined"
               color="neutral"
-              class="h-12 flex-1 text-[#4A70C6] ring-[#4A70C6] hover:bg-[#4A70C6] hover:text-white"
+              class="hover:bg-primary hover:text-on-primary text-primary ring-primary h-12 flex-1"
               disabled={creditProgress.length === 0}
               onclick={openEditCredits}
             >
@@ -1549,7 +1553,7 @@
         </h2>
         <ChevronDown
           size={20}
-          class="text-gray-400 transition-transform duration-200 {isFavoriteOpen
+          class="text-neutral-400 transition-transform duration-200 {isFavoriteOpen
             ? 'rotate-180'
             : ''}"
         />

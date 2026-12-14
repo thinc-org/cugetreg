@@ -71,7 +71,8 @@
         addCourse: 'Add course',
         selectCourse: 'Select course',
         close: 'Close',
-        offeringWarning: 'The selected course may not be offered in the semester you want',
+        offeringWarning:
+          'The selected course may not be offered in the semester you want',
         search: 'Search',
         searching: 'Searching...',
         credit: '{credit} credits',
@@ -120,17 +121,15 @@
     );
   }
 
-  const filters = $derived<{ value: Filter; label: string; class: string }[]>(
-    [
-      { value: 'all', label: tr('filterAll'), class: 'border-[#353745]' },
-      { value: 'gened', label: tr('filterGened'), class: 'border-yellow-500' },
-      {
-        value: 'elective',
-        label: tr('filterElective'),
-        class: 'border-teal-500',
-      },
-    ],
-  );
+  const filters = $derived<{ value: Filter; label: string; class: string }[]>([
+    { value: 'all', label: tr('filterAll'), class: 'border-[#353745]' },
+    { value: 'gened', label: tr('filterGened'), class: 'border-yellow-500' },
+    {
+      value: 'elective',
+      label: tr('filterElective'),
+      class: 'border-teal-500',
+    },
+  ]);
 
   // No per-plan academic year is stored yet, so search against the latest
   // offered year — shortcut: seed/scraped course data may not cover every
@@ -218,7 +217,9 @@
       class="z-50 flex max-h-[min(480px,var(--bits-floating-available-height))] w-[min(400px,calc(100vw-32px))] flex-col gap-4 rounded-[16px] border border-neutral-300 bg-white p-6 text-[#353745] shadow-lg"
     >
       <div class="flex items-center justify-between">
-        <h2 class="text-[20px] font-bold text-[#4A70C6]">{tr('selectCourse')}</h2>
+        <h2 class="text-[20px] font-bold text-[#4A70C6]">
+          {tr('selectCourse')}
+        </h2>
         <Popover.Close
           class="flex size-8 items-center justify-center transition-colors hover:text-black"
           aria-label={tr('close')}
@@ -296,11 +297,16 @@
               {/if}
             </button>
           {:else}
-            <p class="py-8 text-center text-neutral-400">{tr('noCourseFound')}</p>
+            <p class="py-8 text-center text-neutral-400">
+              {tr('noCourseFound')}
+            </p>
           {/each}
           {#if hasMore && results.length > 0}
             <div
-              use:infiniteScroll={{ onIntersect: loadMore, root: resultsContainer }}
+              use:infiniteScroll={{
+                onIntersect: loadMore,
+                root: resultsContainer,
+              }}
               class="flex h-12 shrink-0 items-center justify-center"
             >
               <Loader2 class="animate-spin text-neutral-400" size={20} />

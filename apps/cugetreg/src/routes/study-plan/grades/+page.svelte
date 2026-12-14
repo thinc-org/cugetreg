@@ -130,7 +130,9 @@
     const expectedGrade = isGraded ? Number(raw) : 0;
     try {
       await api.patch(`/study-plans/${data.planId}/grades`, {
-        items: [{ itemId, isGraded, expectedGrade, isWithdrawn, nonGradeLetter }],
+        items: [
+          { itemId, isGraded, expectedGrade, isWithdrawn, nonGradeLetter },
+        ],
       });
       await invalidateAll();
     } catch {

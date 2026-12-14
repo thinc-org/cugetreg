@@ -126,7 +126,9 @@
     <p class="truncate pr-5 text-[14px] leading-5">{CourseName}</p>
   {/if}
   <div class="flex items-center justify-between gap-1">
-    <p class="truncate text-[14px] leading-5">{t('credit', { credit: CourseCredit })}</p>
+    <p class="truncate text-[14px] leading-5">
+      {t('credit', { credit: CourseCredit })}
+    </p>
     {#if categories.length > 0}
       <Popover.Root
         bind:open={labelOpen}

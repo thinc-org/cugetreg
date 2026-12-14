@@ -105,7 +105,9 @@
       class="flex flex-1 items-center justify-end gap-8 text-[15px] font-medium text-[#324376]"
     >
       <p class="rounded-full bg-white px-4 py-1.5">
-        {t('totalCredits', { credit: totalCredits })}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
+        {t('totalCredits', {
+          credit: totalCredits,
+        })}{#if totalCreditsTarget !== undefined}/{totalCreditsTarget}{/if}
       </p>
       <ChevronUp
         size={20}

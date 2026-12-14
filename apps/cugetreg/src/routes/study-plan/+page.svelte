@@ -27,7 +27,11 @@
   import { Button } from '@cugetreg/ui/atoms/button';
   import { Input } from '@cugetreg/ui/atoms/input';
   import { Modal } from '@cugetreg/ui/atoms/modal';
-  import { defineMessages, useLocale, useTranslations } from '@cugetreg/ui/i18n';
+  import {
+    defineMessages,
+    useLocale,
+    useTranslations,
+  } from '@cugetreg/ui/i18n';
   import { ConfirmDeleteSchedule } from '@cugetreg/ui/molecules/confirm-delete-schedule';
   import { EditSchedule } from '@cugetreg/ui/molecules/edit-schedule';
   import { ErrorDialog } from '@cugetreg/ui/molecules/error-dialog';
@@ -90,7 +94,8 @@
         departmentLabel: 'สาขา',
         departmentPlaceholder: 'เช่น วิศวกรรมคอมพิวเตอร์',
         totalCreditLabel: 'หน่วยกิตรวม',
-        addCategoriesLaterHint: 'เพิ่มหมวดหน่วยกิตอื่น ๆ ได้ภายหลังจากสร้างแผนแล้ว',
+        addCategoriesLaterHint:
+          'เพิ่มหมวดหน่วยกิตอื่น ๆ ได้ภายหลังจากสร้างแผนแล้ว',
         cancel: 'ยกเลิก',
         deletePlanTitle: 'ลบแผนการเรียน',
         deletePlanQuestion: 'คุณต้องการลบแผนการเรียน',
@@ -118,7 +123,8 @@
         errCourseAlreadyInPlan: 'วิชานี้อยู่ในแผนการเรียนแล้ว',
         errAddCourse: 'ไม่สามารถเพิ่มรายวิชาได้ กรุณาลองใหม่อีกครั้ง',
         errUnfavorite: 'ไม่สามารถนำออกจากรายการโปรดได้ กรุณาลองใหม่อีกครั้ง',
-        errSaveCredits: 'ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
+        errSaveCredits:
+          'ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errAddCategory: 'ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errDeleteCategory: 'ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errCreatePlan: 'ไม่สามารถสร้างแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
@@ -128,7 +134,8 @@
         credits: 'Credits',
         favoriteCourses: 'Favorite courses',
         planningBanner: 'You are planning...',
-        checkSemesterWarning: 'Please check the semester before adding a course',
+        checkSemesterWarning:
+          'Please check the semester before adding a course',
         planStudy: 'Study plan',
         calculateGrade: 'Calculate grade',
         facultyLabel: 'Faculty',
@@ -161,7 +168,8 @@
         departmentLabel: 'Department',
         departmentPlaceholder: 'e.g. Computer Engineering',
         totalCreditLabel: 'Total credits',
-        addCategoriesLaterHint: 'You can add more credit categories after creating the plan',
+        addCategoriesLaterHint:
+          'You can add more credit categories after creating the plan',
         cancel: 'Cancel',
         deletePlanTitle: 'Delete plan',
         deletePlanQuestion: 'Do you want to delete the plan',
@@ -191,7 +199,8 @@
         errUnfavorite: 'Could not remove from favorites. Please try again.',
         errSaveCredits: 'Could not save credit targets. Please try again.',
         errAddCategory: 'Could not add credit category. Please try again.',
-        errDeleteCategory: 'Could not delete credit category. Please try again.',
+        errDeleteCategory:
+          'Could not delete credit category. Please try again.',
         errCreatePlan: 'Could not create the plan. Please try again.',
       },
     }),
@@ -1022,7 +1031,9 @@
           </div>
 
           {#if data.detail}
-            <div class="flex w-full flex-row items-center justify-between gap-6">
+            <div
+              class="flex w-full flex-row items-center justify-between gap-6"
+            >
               <div
                 class="flex min-w-0 flex-1 flex-row items-center gap-6 text-[16px] text-black"
               >
@@ -1398,7 +1409,9 @@
         aria-expanded={isCreditOpen}
         class="mb-4 flex w-full items-center justify-between"
       >
-        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('credits')}</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">
+          {t('credits')}
+        </h2>
         <ChevronDown
           size={20}
           class="text-gray-400 transition-transform duration-200 {isCreditOpen
@@ -1408,7 +1421,9 @@
       </button>
     {:else}
       <div class="mb-4 flex w-full items-center justify-between">
-        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('credits')}</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">
+          {t('credits')}
+        </h2>
       </div>
     {/if}
     {#if !collapsible || isCreditOpen}
@@ -1529,7 +1544,9 @@
         aria-expanded={isFavoriteOpen}
         class="mb-4 flex w-full items-center justify-between"
       >
-        <h2 class="text-on-surface text-lg/[20px] font-medium">{t('favoriteCourses')}</h2>
+        <h2 class="text-on-surface text-lg/[20px] font-medium">
+          {t('favoriteCourses')}
+        </h2>
         <ChevronDown
           size={20}
           class="text-gray-400 transition-transform duration-200 {isFavoriteOpen

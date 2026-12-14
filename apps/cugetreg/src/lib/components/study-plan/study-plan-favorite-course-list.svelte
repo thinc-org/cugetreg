@@ -131,7 +131,8 @@
               class="rounded-lg border border-neutral-200 p-1"
             >
               {#each termOptions as opt (opt.year)}
-                <option value={opt.year}>{t('year', { year: opt.year })}</option>
+                <option value={opt.year}>{t('year', { year: opt.year })}</option
+                >
               {/each}
             </select>
             <select

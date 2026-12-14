@@ -91,7 +91,7 @@
         orderBy: 'จัดลำดับตาม',
         sortDirection: 'ทิศทางการเรียงลำดับ',
         disclaimerLine1:
-          'ข้อมูลอาจมีการเปลี่ยนแปลง และยังไม่เชื่อมต่อกับ CU Get Reg เวอร์ชั่นก่อนหน้า',
+          'ข้อมูลอาจมีการเปลี่ยนแปลง และยังไม่เชื่อมต่อกับ CU Get Reg เวอร์ชั่นก่อน⁠หน้า',
         disclaimerLine2:
           'โปรดตรวจสอบข้อมูลกับสำนักทะเบียนทุกครั้งก่อนลงทะเบียนเรียน',
         lastUpdated: 'Update ข้อมูลล่าสุด',
@@ -915,9 +915,9 @@
 
           <!-- Desktop: single-row warning bar -->
           <div
-            class="bg-warning-container/60 mb-6 hidden items-center justify-between gap-4 rounded-2xl px-5 py-3 text-sm leading-relaxed text-neutral-600 md:flex"
+            class="bg-warning-container/60 mb-6 hidden items-start justify-between gap-4 rounded-2xl px-5 py-3 text-sm leading-relaxed text-neutral-600 md:flex"
           >
-            <div class="flex items-center gap-3">
+            <div class="flex items-start gap-3">
               <TriangleAlert
                 size={24}
                 strokeWidth={2}

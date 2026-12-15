@@ -1,4 +1,4 @@
-# Beta auto-deploy: every push to the `v2-beta` branch runs lint + test, and
+# Beta auto-deploy: every push to the `main-v2` branch runs lint + test, and
 # only if both pass builds web + api with an immutable tag (beta-<sha>) and
 # commits the new tag into the gitops beta overlay (gitops `beta` branch).
 # ArgoCD picks up the commit and syncs.
@@ -6,13 +6,13 @@ name: deploy-beta
 
 on:
   push:
-    branches: [v2-beta]
+    branches: [main-v2]
 
 permissions:
   contents: read
   packages: write
 
-# Serialize beta deploys: rapid pushes to `v2-beta` must not race each other
+# Serialize beta deploys: rapid pushes to `main-v2` must not race each other
 # into the gitops `beta` branch. cancel-in-progress:false → let an in-flight
 # deploy finish (don't leave a half-written gitops commit) before the next runs.
 concurrency:

@@ -22,7 +22,7 @@
     "@cugetreg/utils": "workspace:*",
     "@eslint/js": "^9.39.2",
     "@hono/node-server": "^2.1.6",
-    "@hono/oauth-providers": "^0.8.5",
+    "@hono/oauth-providers": "^0.8.6",
     "@hono/standard-validator": "^0.2.1",
     "@hono/swagger-ui": "^0.5.3",
     "@hono/zod-openapi": "^1.2.0",

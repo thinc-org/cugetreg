@@ -79,7 +79,7 @@
 		})
 	);
 
-	export const onButtonClick = (event?: MouseEvent) => {
+	export const onButtonClick = (event: MouseEvent | undefined = undefined) => {
 		event?.stopPropagation();
 		if (onSelect) {
 			onSelect();
@@ -92,7 +92,7 @@
 		course?.seat !== undefined && course?.maxseat !== undefined && course.seat >= course.maxseat
 	);
 
-	const onFavoriteClick = (event?: MouseEvent) => {
+	const onFavoriteClick = (event: MouseEvent | undefined = undefined) => {
 		event?.stopPropagation();
 		if (onToggleFavorite) {
 			onToggleFavorite();

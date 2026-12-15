@@ -21,7 +21,7 @@ importers:
         specifier: workspace:*
         version: link:packages/zod-schemas
       prettier:
-        specifier: ^3.7.4
+        specifier: 3.7.4
         version: 3.7.4
       prettier-plugin-svelte:
         specifier: ^3.4.1
@@ -284,7 +284,7 @@ importers:
         specifier: ^8.5.6
         version: 8.5.6
       prettier:
-        specifier: ^3.7.4
+        specifier: 3.7.4
         version: 3.7.4
       prettier-plugin-svelte:
         specifier: ^3.4.0
@@ -455,7 +455,7 @@ importers:
         specifier: ^1.57.0
         version: 1.57.0
       prettier:
-        specifier: ^3.7.4
+        specifier: 3.7.4
         version: 3.7.4
       prettier-plugin-svelte:
         specifier: ^3.4.0

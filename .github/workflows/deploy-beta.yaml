@@ -39,4 +39,4 @@ jobs:
       env: beta
       tag: beta-${{ github.sha }}
     secrets:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      GH_TOKEN_V2: ${{ secrets.GH_TOKEN_V2 }}

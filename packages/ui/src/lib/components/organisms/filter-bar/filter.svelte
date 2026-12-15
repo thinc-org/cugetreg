@@ -185,7 +185,7 @@
 	let availableEval = $derived(evalOptions.filter((o) => !selectedEval.includes(o.id)));
 
 	// --- ACTIONS ---
-	function toggleDropdown(name: string, event?: Event) {
+	function toggleDropdown(name: string, event: Event | undefined = undefined) {
 		if (event) event.stopPropagation();
 		openDropdown = openDropdown === name ? null : name;
 	}

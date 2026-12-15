@@ -77,4 +77,4 @@ jobs:
       tag: ${{ needs.parse-release-tag.outputs.version }}       # e.g. 2.0.4 (no component prefix — used as the literal docker tag)
       component: ${{ needs.parse-release-tag.outputs.component }} # e.g. web (empty builds both)
     secrets:
-      GH_TOKEN: ${{ secrets.GH_TOKEN }}
+      GH_TOKEN_V2: ${{ secrets.GH_TOKEN_V2 }}

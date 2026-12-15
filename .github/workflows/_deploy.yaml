@@ -31,7 +31,7 @@ on:
         default: ""
         type: string
     secrets:
-      GH_TOKEN:
+      GH_TOKEN_V2:
         description: token with write access to the gitops repo
         required: true
 
@@ -216,7 +216,7 @@ jobs:
         with:
           repository: ${{ env.GITOPS_REPO }}
           ref: ${{ steps.gitops-ref.outputs.ref }}
-          token: ${{ secrets.GH_TOKEN }}
+          token: ${{ secrets.GH_TOKEN_V2 }}
       # Standalone kustomize CLI — `kustomize edit set image` isn't in `kubectl
       # kustomize`. Downloaded directly + checksum-verified (not a Marketplace
       # action) per this file's pin-to-SHA supply-chain stance.
@@ -259,7 +259,7 @@ jobs:
           done
       - name: Write back (commit)
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN_V2 }}
           GITOPS_REF: ${{ steps.gitops-ref.outputs.ref }}
         run: |
           git config user.name  "github-actions[bot]"

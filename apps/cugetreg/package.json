@@ -23,7 +23,7 @@
     "@storybook/addon-docs": "^10.1.7",
     "@storybook/addon-styling-webpack": "^3.0.0",
     "@storybook/addon-svelte-csf": "^5.0.10",
-    "@storybook/addon-vitest": "^10.1.7",
+    "@storybook/addon-vitest": "^10.6.2",
     "@storybook/svelte-vite": "^10.1.7",
     "@tsconfig/svelte": "^5.0.6",
     "@types/node": "^24.10.1",
@@ -39,12 +39,12 @@
     "prettier": "3.7.4",
     "prettier-plugin-svelte": "^3.4.0",
     "prettier-plugin-tailwindcss": "^0.7.2",
-    "storybook": "^10.1.7",
+    "storybook": "^10.6.2",
     "svelte": "^5.46.4",
     "svelte-check": "^4.3.4",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.9.3",
-    "vitest": "^4.0.15"
+    "vitest": "^4.1.11"
   },
   "eslintConfig": {
     "extends": [
@@ -62,7 +62,7 @@
     "@sveltejs/kit": "^2.49.5",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.1.18",
-    "@tiptap/core": "^3.27.1",
+    "@tiptap/core": "^3.30.5",
     "@tiptap/extension-placeholder": "^3.27.1",
     "@tiptap/pm": "^3.27.1",
     "@tiptap/starter-kit": "^3.27.1",

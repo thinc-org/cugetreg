@@ -5,7 +5,7 @@
 | File | Trigger | Purpose |
 | --- | --- | --- |
 | `ci-pr.yaml` | `pull_request` | CI + DevSecOps gates, ordered fail-fast |
-| `deploy-beta.yaml` | push → `v2-beta` | build + deploy beta |
+| `deploy-beta.yaml` | push → `main-v2` | build + deploy beta |
 | `deploy-prod.yaml` | release published | build + deploy prod |
 | `_ci.yaml` | `workflow_call` | reusable: install + run one Nx target |
 | `_deploy.yaml` | `workflow_call` | reusable: build/push images + write gitops tag |
@@ -56,7 +56,7 @@ gh api -X PATCH repos/$R/code-scanning/default-setup -f state=not-configured  # 
 
 ### 2. Branch protection — required status checks
 
-On the target branch (e.g. `mvp1-dev`), require these exact check contexts:
+On the target branch (e.g. `main-v2`), require these exact check contexts:
 
 ```
 lint / run

@@ -1,4 +1,4 @@
-# Prod release: publish a GitHub Release targeting the `v2-prod` branch,
+# Prod release: publish a GitHub Release targeting the `main-v2` branch,
 # tagged <component>@<version> (e.g. web@1.13.1, api@1.15.1, reg-scraper@1.0.0)
 # — each component releases and deploys completely independently, only the
 # tagged one is built and bumped. CI builds it and commits the bump straight
@@ -9,10 +9,9 @@
 # cluster — see cugetregv2-gitops's README "Regenerating / re-sealing
 # secrets" section.
 #
-# publish a Release from a v2-prod tag in the GitHub UI (or `gh release
-# create web@1.13.1 --target v2-prod`), with v2-prod selected as the target
-# branch. A Release published against any other branch is skipped, not
-# deployed; a Release on v2-prod whose tag isn't <component>@<version>
+# publish a Release from a main-v2 tag in the GitHub UI (or `gh release
+# create web@1.13.1 --target main-v2`), with main-v2 selected as the target
+# branch. A Release on main-v2 whose tag isn't <component>@<version>
 # fails loudly instead.
 name: deploy-prod
 

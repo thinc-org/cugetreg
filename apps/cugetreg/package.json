@@ -59,7 +59,7 @@
     "@rodrigodagostino/svelte-sortable-list": "^2.1.9",
     "@sveltejs/adapter-auto": "^7.0.0",
     "@sveltejs/adapter-node": "^5.5.4",
-    "@sveltejs/kit": "^2.49.5",
+    "@sveltejs/kit": "^3.1.1",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.1.18",
     "@tiptap/core": "^3.30.5",

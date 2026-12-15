@@ -23,7 +23,7 @@
     "@storybook/addon-docs": "^10.1.7",
     "@storybook/addon-styling-webpack": "^3.0.0",
     "@storybook/addon-svelte-csf": "^5.0.10",
-    "@storybook/addon-vitest": "^10.1.7",
+    "@storybook/addon-vitest": "^10.6.2",
     "@storybook/svelte-vite": "^10.1.7",
     "@tsconfig/svelte": "^5.0.6",
     "@types/node": "^24.10.1",

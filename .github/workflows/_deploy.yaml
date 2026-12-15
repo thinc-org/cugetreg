@@ -43,8 +43,8 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NS: thinc-org
   GITOPS_REPO: thinc-org/cugetregv2-gitops
-  # No single GITOPS_REF here — beta and prod write to different gitops
-  # branches (see "Determine gitops branch" step in update-gitops below).
+  # Beta and prod both live on gitops main, kept apart by overlay path
+  # ($comp/overlays/beta vs $comp/overlays/prod), not by branch.
 
 jobs:
   # ── web: self-contained build ───────────────────────────────────────────────
@@ -178,20 +178,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Beta and prod write to different gitops branches so a beta commit can
-      # never land on the same history prod's ArgoCD Applications sync from.
-      - name: Determine gitops branch
-        id: gitops-ref
-        run: |
-          if [ "${{ inputs.env }}" = "beta" ]; then
-            echo "ref=beta" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          fi
+      # Beta and prod both write to main; they're kept apart by overlay path
+      # ($comp/overlays/beta vs $comp/overlays/prod), not by branch.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
           repository: ${{ env.GITOPS_REPO }}
-          ref: ${{ steps.gitops-ref.outputs.ref }}
+          ref: main
           token: ${{ secrets.GH_TOKEN_V2 }}
       # Standalone kustomize CLI — `kustomize edit set image` isn't in `kubectl
       # kustomize`. Downloaded directly + checksum-verified (not a Marketplace
@@ -236,7 +228,6 @@ jobs:
       - name: Write back (commit)
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN_V2 }}
-          GITOPS_REF: ${{ steps.gitops-ref.outputs.ref }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -248,15 +239,15 @@ jobs:
           [ -z "$COMPONENT_LABEL" ] && COMPONENT_LABEL="web-api"
           MSG="deploy(${{ inputs.env }}): $COMPONENT_LABEL → ${{ inputs.tag }}"
           git commit -am "$MSG"
-          # gitops beta/main is shared across releases, so concurrent runs can
-          # race. Rebase-retry on non-fast-forward rejection instead of failing
-          # the deploy.
+          # gitops main is shared across beta and prod releases, so concurrent
+          # runs can race. Rebase-retry on non-fast-forward rejection instead
+          # of failing the deploy.
           for attempt in 1 2 3 4 5; do
-            if git push origin "HEAD:${GITOPS_REF}"; then
+            if git push origin HEAD:main; then
               echo "pushed on attempt $attempt"; exit 0
             fi
-            echo "push rejected (attempt $attempt/5) — rebasing onto origin/${GITOPS_REF}"
-            git fetch origin "${GITOPS_REF}"
-            git rebase "origin/${GITOPS_REF}"
+            echo "push rejected (attempt $attempt/5) — rebasing onto origin/main"
+            git fetch origin main
+            git rebase origin/main
           done
           echo "::error::failed to push image bump after 5 attempts"; exit 1

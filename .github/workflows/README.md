@@ -56,7 +56,7 @@ gh api -X PATCH repos/$R/code-scanning/default-setup -f state=not-configured  # 
 
 ### 2. Branch protection — required status checks
 
-On the target branch (e.g. `main-v2`), require these exact check contexts:
+On each protected branch (`mvp1-dev` and `main-v2`), require these exact check contexts:
 
 ```
 lint / run

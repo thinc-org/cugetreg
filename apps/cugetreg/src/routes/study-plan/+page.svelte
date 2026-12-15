@@ -627,7 +627,7 @@
     semester: Semester,
     courseNo: string,
     _genEdType: GenEdType,
-    categoryId?: string,
+    categoryId: string | null = null,
   ) {
     const planId = data.detail?.plan.id;
     if (!planId || addingCourse) return;

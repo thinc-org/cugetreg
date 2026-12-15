@@ -7,8 +7,11 @@
     "@cugetreg/ui": "workspace:*",
     "@cugetreg/utils": "workspace:*",
     "@cugetreg/zod-schemas": "workspace:*",
-    "prettier": "3.7.4",
+    "eslint": "^9.39.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.7.4",
     "prettier-plugin-svelte": "^3.4.1",
+    "prettier-plugin-tailwindcss": "^0.7.2",
     "turbo": "^2.7.2"
   },
   "scripts": {
@@ -20,5 +23,8 @@
     "test": "turbo run test",
     "prepare": "command -v pre-commit >/dev/null 2>&1 && pre-commit install && pre-commit install --hook-type commit-msg || echo 'pre-commit not found — install it (pip install pre-commit / brew install pre-commit), then run: pre-commit install && pre-commit install --hook-type commit-msg'",
     "scraper:run": "pnpm --filter @app/reg-scraper-py scrape"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,cjs,mjs,svelte}": "eslint"
   }
 }

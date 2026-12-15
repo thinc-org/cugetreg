@@ -92,6 +92,15 @@ jobs:
             echo "TURBO_FILTER=--filter=...[origin/main]" >> $GITHUB_OUTPUT
           fi
 
+      # Lint only files changed vs the PR base, via lint-staged's --diff — an
+      # unrelated dependency bump (or any repo-wide tooling drift: eslint,
+      # prettier, whatever) failing a PR on files it never touched wastes
+      # everyone's time chasing an unrelated diff. Every other target still
+      # runs across the (turbo-filtered) affected packages as before.
       - name: Target
-        if: ${{ inputs.target }}
+        if: ${{ inputs.target && inputs.target != 'lint' }}
         run: pnpm ${{ inputs.target }} ${{ steps.get-base-branch.outputs.TURBO_FILTER }}
+
+      - name: Lint (changed files only)
+        if: ${{ inputs.target == 'lint' }}
+        run: pnpm exec lint-staged --diff="origin/${{ steps.get-base-branch.outputs.BASE_BRANCH }}...HEAD" --diff-filter=ACMR

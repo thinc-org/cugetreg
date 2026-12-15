@@ -102,7 +102,7 @@
   });
 
   // Reads `txn` so Svelte re-runs this on each transaction.
-  function active(name: string, attrs?: Record<string, unknown>) {
+  function active(name: string, attrs: Record<string, unknown> | undefined = undefined) {
     void txn;
     return editor?.isActive(name, attrs) ?? false;
   }

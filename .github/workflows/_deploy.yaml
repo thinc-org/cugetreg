@@ -5,9 +5,9 @@
 # write back to gitops with a direct commit, no PR.
 #
 # Naming map (app dir → image → gitops component):
-#   apps/cugetreg      → ghcr.io/narumedsr-p/web         → gitops "web"         (match-name my-registry/web)
-#   apps/core          → ghcr.io/narumedsr-p/api          → gitops "api"          (match-name my-registry/api)
-#   apps/reg-scraper-py → ghcr.io/narumedsr-p/reg-scraper → gitops "reg-scraper" (match-name my-registry/reg-scraper)
+#   apps/cugetreg      → ghcr.io/thinc-org/web         → gitops "web"         (match-name my-registry/web)
+#   apps/core          → ghcr.io/thinc-org/api          → gitops "api"          (match-name my-registry/api)
+#   apps/reg-scraper-py → ghcr.io/thinc-org/reg-scraper → gitops "reg-scraper" (match-name my-registry/reg-scraper)
 #
 # Supply-chain note: third-party + first-party actions are pinned to a commit SHA
 # (the trailing `# vX.Y.Z` is the human-readable tag the SHA corresponds to).
@@ -41,8 +41,8 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NS: narumedsr-p
-  GITOPS_REPO: narumedsr-p/cugetregv2-gitops
+  IMAGE_NS: thinc-org
+  GITOPS_REPO: thinc-org/cugetregv2-gitops
   # No single GITOPS_REF here — beta and prod write to different gitops
   # branches (see "Determine gitops branch" step in update-gitops below).
 

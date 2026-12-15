@@ -85,11 +85,11 @@ jobs:
       - name: Echo base branch name
         id: get-base-branch
         run: |
-          BASE_BRANCH=${{ steps.branch-name.outputs.base_ref_branch || 'main' }}
+          BASE_BRANCH=${{ steps.branch-name.outputs.base_ref_branch || 'main-v2' }}
           echo "BASE_BRANCH=$BASE_BRANCH" >> $GITHUB_OUTPUT
 
-          if [ "$BASE_BRANCH" != "main" ]; then
-            echo "TURBO_FILTER=--filter=...[origin/main]" >> $GITHUB_OUTPUT
+          if [ "$BASE_BRANCH" != "main-v2" ]; then
+            echo "TURBO_FILTER=--filter=...[origin/main-v2]" >> $GITHUB_OUTPUT
           fi
 
       # Lint only files changed vs the PR base, via lint-staged's --diff — an

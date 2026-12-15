@@ -54,8 +54,8 @@ importers:
         specifier: ^2.1.6
         version: 2.1.6(hono@4.13.16)
       '@hono/oauth-providers':
-        specifier: ^0.8.5
-        version: 0.8.5(hono@4.13.16)
+        specifier: ^0.8.6
+        version: 0.8.6(hono@4.13.16)
       '@hono/standard-validator':
         specifier: ^0.2.1
         version: 0.2.1(@standard-schema/spec@1.1.0)(hono@4.13.16)
@@ -1114,8 +1114,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/oauth-providers@0.8.5':
-    resolution: {integrity: sha512-hgEDH/gUmB/opman9jvT8dLItZsSC9M9yFiaam0b6InK7WQkdzIcaRAkdda47QpixnK9S1Ah2vjDB2U16LkMnA==}
+  '@hono/oauth-providers@0.8.6':
+    resolution: {integrity: sha512-Xb75rfb88+7GglWP53d9guII1B4I3u1EFE76fQTGyAuztYTFG6VCTnxBjLxI9W7hkpmKT4qdzAOL5rYGMPQpsQ==}
     engines: {node: '>=18.4.0'}
     peerDependencies:
       hono: '>=3.0.0'
@@ -6119,7 +6119,7 @@ snapshots:
     dependencies:
       hono: 4.13.16
 
-  '@hono/oauth-providers@0.8.5(hono@4.13.16)':
+  '@hono/oauth-providers@0.8.6(hono@4.13.16)':
     dependencies:
       hono: 4.13.16
 

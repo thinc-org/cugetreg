@@ -8,6 +8,7 @@ from pathlib import Path
 from reg_scraper.config import settings
 from reg_scraper.models import Course, GenEdType
 from reg_scraper.processors.base import Processor
+from reg_scraper.processors.instructor_names import InstructorDirectory
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,10 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
         self.gened_descriptions: dict[str, dict[str, str]] = {}
         self.overrides: dict[str, GenEdType] = {}
         self._load_sources()
+        # full names from the instructor csv and abbr only if it is missing
+        self.instructors = InstructorDirectory.load(
+            settings.resolve_path(settings.instructors_path)
+        )
 
     def _load_sources(self) -> None:
         desc_path = settings.course_desc_path.strip()
@@ -114,6 +119,13 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
             for section in course.sections:
                 section_data = section.model_dump()
                 section_data["genEdType"] = gen_ed
+                for class_data, cls in zip(section_data["classes"], section.classes):
+                    class_data["teacherNames"] = [
+                        name.model_dump()
+                        for name in self.instructors.resolve(
+                            course, section.sectionNo, cls.teachers
+                        )
+                    ]
                 sections.append(section_data)
             data["sections"] = sections
 
@@ -124,4 +136,5 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
                 "Filled %d description field(s) from the GenEd site where CUCIS had none",
                 filled_from_gened,
             )
+        self.instructors.log_summary(courses)
         return enriched

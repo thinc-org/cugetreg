@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     gened_delay_ms: int = 200
     gened_fallback_type: str = "GENED"
 
+    # cas api has instructor full names
+    cas_api_base_url: str = "https://cas.reg.chula.ac.th/class/api/course-studies"
+    cas_delay_ms: int = 300
+    instructors_path: str = "data/instructors.csv"
+
     @field_validator("gened_fallback_type")
     @classmethod
     def _check_gened_fallback(cls, value: str) -> str:

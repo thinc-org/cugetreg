@@ -32,6 +32,7 @@ Scraper JSON uses `semester: "1"|"2"|"3"`. Postgres exporter maps to `FIRST`/`SE
 | Seat capacity (regis/max) | Guarantee concurrent runs never overlap unless deployed via the CronJob below (local CLI runs have no lock) |
 | Exam dates (midterm/final) when present, in UTC | Replace v1 NestJS scraper in production yet |
 | Upsert into v2 PostgreSQL schema | |
+| Instructor full names per course section (`instructors`, a separate command — see [Instructor full names](#instructor-full-names)) | Write instructor full names to Postgres (no column for them yet) |
 
 Runs on a schedule (daily) as a Kubernetes `CronJob` when deployed via `cugetregv2-gitops` — see [Deployment](#deployment). Locally it's still manual CLI (`pnpm scraper:run`).
 
@@ -87,6 +88,9 @@ flowchart TB
 | **Exporter** | `exporters/json_exporter.py` | Write `courses.json` |
 | **Exporter** | `exporters/postgres_exporter.py` | Upsert into Drizzle/PostgreSQL tables |
 | **Orchestrator** | `pipeline.py` | Runs the full flow; writes status file |
+| **Receiver** | `receivers/cas_instructor_receiver.py` | Instructor names from the CAS JSON API (`instructors` command) |
+| **Exporter** | `exporters/instructor_csv_exporter.py` | Write `instructors.csv` |
+| **Processor** | `processors/instructor_names.py` | Match class abbreviations to the CSV (used by `EnrichProcessor`) |
 
 ---
 
@@ -388,6 +392,9 @@ Config file: `apps/reg-scraper-py/.env` (loaded automatically from any working d
 | `SCRAPER_DESCRIPTIONS_GAPFILL` | `true` | Look up descriptions for courses that appeared after the last catalogue crawl — see [Courses that appear mid-semester](#courses-that-appear-mid-semester) |
 | `SCRAPER_DESCRIPTIONS_GAPFILL_MAX` | `200` | Most courses to look up in one run (~5 s each). The rest go to the next run. `0` = no cap |
 | `SCRAPER_DESCRIPTIONS_GAPFILL_RETRY_DAYS` | `7` | How long a "not in CUCIS" answer is cached before that course is looked up again. `0` = never retry |
+| `INSTRUCTORS_PATH` | `data/instructors.csv` | Instructor full names — written by `instructors`, read by `scrape`. In deployment, put it on the `/data` volume like the other side inputs |
+| `CAS_DELAY_MS` | `300` | Delay between CAS API calls (ms) for `instructors` |
+| `CAS_API_BASE_URL` | `https://cas.reg.chula.ac.th/class/api/course-studies` | CAS JSON API |
 
 ### Outputs
 
@@ -659,6 +666,128 @@ catalogue rows have no description text at all and are skipped on load.
 
 ---
 
+## Instructor full names
+
+Reg Chula's schedule pages give a class's instructors as abbreviations only
+(`NNN`). The new site at
+[cas.reg.chula.ac.th/class/course-schedule](https://cas.reg.chula.ac.th/class/course-schedule)
+is a SPA over a JSON API that also says who each abbreviation is, so a separate
+command reads that API and writes a CSV that Backoffice can use as it is and that
+`scrape` reads:
+
+```powershell
+python -m reg_scraper instructors            # the term in SCRAPER_ACADEMIC_YEAR / SCRAPER_SEMESTER
+python -m reg_scraper instructors --fresh    # discard the checkpoint, refetch every course
+python -m reg_scraper instructors --rebuild  # rewrite the CSV from the checkpoint, no network
+```
+
+**Output:** `INSTRUCTORS_PATH`, default `apps/reg-scraper-py/data/instructors.csv`:
+`course_no`, `instructor_abbr`, `instructor_full_name`, then the columns that tell
+the same abbreviation apart (section, study program, term, instructor id, English
+name, titles). Every column is in
+[`DATA_FORMAT.md`](./DATA_FORMAT.md#instructor-csv-instructorscsv).
+
+**Scope** comes from the same variables as `scrape`: `SCRAPER_ACADEMIC_YEAR`,
+`SCRAPER_SEMESTER`, `SCRAPER_STUDY_PROGRAMS`. `SCRAPER_COURSE_NOS` and
+`SCRAPER_MAX_COURSES` work too, which is the quick way to try it:
+
+```powershell
+$env:SCRAPER_COURSE_NOS = "2110211,2110215,2110524"; python -m reg_scraper instructors
+```
+
+> A limited run like that **replaces** the CSV with just those courses, and
+> starts over instead of resuming a finished full-term checkpoint. Point
+> `INSTRUCTORS_PATH` and `SCRAPER_CHECKPOINT_DIR` somewhere else for a try-out
+> if a full-term CSV is already in place.
+
+**In deployment**, set `INSTRUCTORS_PATH=/data/instructors.csv` (the image
+installs the package, so a relative path lands in site-packages; the command
+checks this before fetching anything). Run in the container, it takes the same
+`/data/.lock` as the daily scrape, so a scheduled scrape that fires during the
+hour it runs is skipped (exit 0), not raced.
+
+### The API
+
+```
+GET {CAS_API_BASE_URL}/course?studyprogramsystem=S&acadyear=2026&semester=2
+    &coursecode=&coursename=&faculty=&examdate=&examstartshow=&examendshow=&limit=500&offset=0
+GET {CAS_API_BASE_URL}/course-detail?classid=2110211-2026-2-S
+```
+
+- `acadyear` is **Gregorian**: BE 2569 → 2026. The CSV stays BE like everything else here.
+- `course` caps `limit` at 500, so it is paged on `offset` until `hasMore` is false.
+  Every query parameter is sent, empty or not. Paging is stable: two listings of
+  S for 2569/2 returned the same 8,105 courses, matching `total`.
+- `course-detail` returns one row per (section, rowseq, instructor). A course not
+  offered in that study program is a `404`, which is recorded as "no instructors",
+  not retried.
+- No login, no cookies. The certificate chain does not verify, so this uses the
+  same `verify=False` session as the Reg Chula receiver.
+
+### Cost, and why `scrape` never runs it
+
+One list call per 500 courses, then one call per course: 9,784 for 2569/2
+(S 8,105, T 165, I 1,514). Requests go one at a time, `CAS_DELAY_MS` (300 ms)
+apart, so a full term takes about an hour of an on-prem university server's time.
+Instructor assignments barely move within a term, so this runs when needed
+(start of term, after add-drop) rather than every day. `scrape` only reads the CSV.
+
+### Checkpoint and failures
+
+`cas_instructors_<year>_<semester>.jsonl` in `SCRAPER_CHECKPOINT_DIR`, one line
+per course, flushed as it goes:
+
+| Situation | What happens |
+|-----------|--------------|
+| Run interrupted (Ctrl+C, outage, pod evicted) | Next run resumes, fetching only the courses not in the checkpoint |
+| Run finished | A completion line is written. The next run starts over, so reassigned instructors are picked up; `--rebuild` still works from it |
+| A request fails | Retried with backoff (2, 4, 8, 16 s). Still failing: that course is skipped and logged, the run does not count as finished, and the next run fetches just the skipped ones |
+| `SCRAPER_MAX_CONSECUTIVE_FAILURES` (20) courses fail in a row | Treated as CAS being down. The run stops, the checkpoint is kept, the CSV is not touched |
+| Nothing at all came back | The CSV is not overwritten. An empty result means something is wrong, not that nobody teaches |
+
+The CSV is written to a temporary file and swapped in, so a `scrape` reading it
+at the same moment sees the old file or the new one, never half of one.
+
+### How `scrape` uses the CSV
+
+`EnrichProcessor` adds `teacherNames` next to each class's `teachers` (see
+[`DATA_FORMAT.md`](./DATA_FORMAT.md#class-fields)). `teachers` itself is never
+changed. An abbreviation is looked up by **(study program, year, semester,
+course, section, abbreviation)**:
+
+| CSV has for that key | Class gets |
+|----------------------|------------|
+| One instructor | That name |
+| Several instructors | All their names. Reg Chula lists them all against the one abbreviation |
+| Nothing | No name; the abbreviation stays as the only thing shown |
+
+There is deliberately no looser fallback (the same abbreviation in another
+section or course). If the full key does not match, nobody can confirm who it
+is, and a wrong full name is worse than none. Every run logs the outcome:
+
+```
+Instructor names: 28 (course, section, abbreviation) pairs — one person 26, several people 2
+```
+
+No CSV, an unreadable one, or one for another term only logs a warning. The run
+still exports, with abbreviations only.
+
+**Why the whole key is needed** (all seen in 2569/2):
+
+| Case | Shows that |
+|------|------------|
+| `KSC` is three different people in 2110524, 2603312 and 2604433 | Abbreviations are only unique within a course at best |
+| `NNN` in 2110211 sec 1 is two people (ids 2110054, 2726014), and the schedule page prints `NNN` once | Not even within a section. Hence "several instructors → all names" |
+| `KLK` in 2401619 sec 1 is two people too, printed `KLK, KLK` | The same thing, the other way round |
+| 2110215 sec 33 lists each of `CNP`, `PVK`, `VKJ` twice per class | Rows repeat and must be deduplicated, by instructor id |
+
+**Not in Postgres yet.** `course_class.professors` is a text array of
+abbreviations and there is no column for names, so `PostgresExporter` is
+unchanged: full names reach `courses.json` and the CSV, not the API. Serving
+them needs a schema change in `apps/core` first.
+
+---
+
 ## Project layout
 
 ```
@@ -674,13 +803,16 @@ apps/reg-scraper-py/
     ├── pipeline.py
     ├── models.py
     ├── receivers/
-    │   └── reg_chula_receiver.py
+    │   ├── reg_chula_receiver.py
+    │   └── cas_instructor_receiver.py
     ├── processors/
     │   ├── course_html_processor.py
-    │   └── enrich_processor.py
+    │   ├── enrich_processor.py
+    │   └── instructor_names.py
     └── exporters/
         ├── json_exporter.py
-        └── postgres_exporter.py
+        ├── postgres_exporter.py
+        └── instructor_csv_exporter.py
 ```
 
 ---
@@ -699,6 +831,7 @@ apps/reg-scraper-py/
 | `ECONNREFUSED` on migrate | Postgres not running | Start Docker → `docker compose up -d postgres` |
 | Empty descriptions | No CSV configured | Set `COURSE_DESC_PATH` |
 | One new course has no description | It reached Reg Chula before CUCIS catalogued it | Nothing to do — the gap fill retries it after `SCRAPER_DESCRIPTIONS_GAPFILL_RETRY_DAYS`. `python -m reg_scraper descriptions --fresh` forces it sooner |
+| Class has `teachers` but empty `teacherNames` | No CSV row for that exact (course, section, abbreviation, term) — see the `Instructor names:` log line | Run `python -m reg_scraper instructors` for the term; a course added after the last run needs another run |
 | Exam times 7 h late in the UI | Data written before the GMT+0 fix (Thai clock stored as if UTC) | Re-run the scrape; `midterm_start` / `final_start` are UTC now |
 
 ---

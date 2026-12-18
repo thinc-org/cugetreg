@@ -910,9 +910,7 @@
     }),
   );
 
-  // Each abbreviation once, with the full name(s) behind it when the scraper
-  // could match them. One abbreviation can be two people in the same class, so
-  // every name with that abbreviation goes under it.
+  // each abbr once with every full name that matches it
   function teacherInfo(classInfo: {
     professors: string[];
     professorNames?: ProfessorName[] | null;

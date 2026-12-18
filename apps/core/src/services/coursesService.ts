@@ -25,8 +25,7 @@ import {
 
 const ProfessorNamesSchema = ProfessorNameSchema.array();
 
-/** course_class.professor_names is free-form JSONB to Prisma; anything that is
- * not the shape reg-scraper-py writes counts as "no names", never a failed page. */
+// bad or missing data means no names so the page still loads
 function parseProfessorNames(value: unknown): ProfessorName[] {
   const parsed = ProfessorNamesSchema.safeParse(value ?? []);
   return parsed.success ? parsed.data : [];

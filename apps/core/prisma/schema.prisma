@@ -357,25 +357,23 @@ model SectionClass {
   section   Section @relation(fields: [sectionId], references: [id])
 
   // 7 TEACHTYPE (LECT,LAB,PRAC,L/L,99)
-  type        String
+  type           String
   // 8 DAY1 & 9 DAY2 & ... & 14 DAY7
   // * Note: DG use Multi-Valued, we will flatten it in our database
-  dayOfWeek   DayOfWeek @map("day_of_week")
+  dayOfWeek      DayOfWeek @map("day_of_week")
   // 15 STARTTIME
-  periodStart String    @map("period_start")
+  periodStart    String    @map("period_start")
   // 16 ENDTIME
-  periodEnd   String    @map("period_end")
+  periodEnd      String    @map("period_end")
   // 17 BUILDING
-  building    String?
+  building       String?
   // 18 ROOM
-  room        String?
+  room           String?
   // DG0216 -> FK(???) 16 NAME_ABBR (PostgreSQL array type)
-  professors  String[]  @map("professors")
-  // Who the abbreviations in `professors` are: [{ abbr, instructorId, fullName,
-  // fullNameEn }], one entry per person, only for abbreviations reg-scraper-py
-  // could match. An abbreviation two people share appears twice. NULL = never
-  // scraped with instructor names.
-  professorNames Json? @map("professor_names")
+  professors     String[]  @map("professors")
+  // full names for the abbrs in professors one entry per person
+  // null if never scraped with names
+  professorNames Json?     @map("professor_names")
 
   // Computed by BEFORE INSERT/UPDATE trigger from period_start/period_end.
   periodStartMinutes Int? @map("period_start_minutes")

@@ -91,9 +91,7 @@ class PostgresExporter(Exporter[list[Course]]):
     def export(self, courses: list[Course]) -> None:
         with psycopg.connect(settings.database_url) as conn:
             with conn.cursor() as cur:
-                # Added by apps/core migration 20261218000000_add_professor_names.
-                # The export is one transaction, so writing a column the database
-                # does not have yet would lose the whole run; skip it instead.
+                # skip names if the migration is not applied yet
                 self.write_professor_names = has_column(
                     cur, "course_class", "professor_names"
                 )

@@ -11,9 +11,7 @@
 </script>
 
 <script lang="ts">
-	// Abbreviations with the full names behind them. "NNN" is two people sharing
-	// one abbreviation in the same section; "ZZZ" has no known name, so it shows
-	// as plain text with no tooltip.
+	// nnn is two people and zzz has no name so it stays plain text
 	const instructorNamesData = [
 		{
 			section: '1',

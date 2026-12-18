@@ -9,19 +9,15 @@ export interface SectionTableData {
 }
 
 export interface TeacherInfo {
-	/** As Reg Chula prints it, e.g. `NNN`. */
+	/** abbr like nnn */
 	abbr: string;
-	/**
-	 * Who the abbreviation is. Empty when unknown, and then only the abbreviation
-	 * is shown. Can hold several people: one abbreviation is sometimes shared by
-	 * two instructors in the same section.
-	 */
+	/** full names and empty means show the abbr only */
 	names: Array<{ th: string; en: string }>;
 }
 
 export interface ClassInfo {
 	teacher: string;
-	/** Per-abbreviation detail. When given, it is shown instead of `teacher`. */
+	/** shown instead of teacher when set */
 	teachers?: TeacherInfo[];
 	schedule: string;
 	room: string;

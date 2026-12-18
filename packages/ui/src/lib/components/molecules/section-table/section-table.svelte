@@ -73,10 +73,10 @@
 	};
 
 	const isMobile = new MediaQuery('max-width: 767px', false);
-	// One tooltip open at a time, whether a room's or an instructor's.
+	// only one tooltip open at a time for rooms and teachers
 	let openTooltipId = $state<string | null>(null);
 
-	// Reg Chula gives English names in capitals ("SOMCHAI JAIDEE").
+	// english names come in all caps
 	const titleCase = (name: string) =>
 		name.toLowerCase().replace(/(^|[\s-])\S/g, (letter) => letter.toUpperCase());
 
@@ -277,8 +277,7 @@
 {#snippet teacherList(cls: ClassInfo, rowId: string)}
 	{#if cls.teachers?.length}
 		{#each cls.teachers as teacher, k (k)}
-			<!-- inline-flex drops the template's whitespace inside each name, so the CSS
-				comma sits right after it ("CNP, VKJ"); the space between names stays -->
+			<!-- inline flex keeps the comma right after the name -->
 			<span class="inline-flex after:content-[','] last:after:content-none">
 				{#if teacher.names.length}
 					{@const tooltipId = `teacher-${rowId}-${k}`}
@@ -290,8 +289,7 @@
 							else if (openTooltipId === tooltipId) openTooltipId = null;
 						}}
 					>
-						<!-- Always underlined (dotted), so it reads as something to hover or tap;
-						an abbreviation with no known name stays plain text. -->
+						<!-- dotted underline so people know they can hover or tap -->
 						<Tooltip.Trigger
 							class="cursor-pointer p-0 text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
 							onclick={() => {

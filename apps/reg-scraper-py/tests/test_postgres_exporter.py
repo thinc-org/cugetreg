@@ -20,7 +20,7 @@ class ClassPeriodTests(unittest.TestCase):
 
 
 class FakeCursor:
-    """Records SQL; answers the column probe and finds no existing course."""
+    """fake cursor that records the sql it gets"""
 
     def __init__(self, has_professor_names):
         self.has_professor_names = has_professor_names

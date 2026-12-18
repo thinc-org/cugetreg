@@ -72,7 +72,9 @@ def gregorian_year(academic_year: str) -> str:
     return str(int(academic_year) - 543)
 
 
-def class_id(course_no: str, academic_year: str, semester: str, study_program: str) -> str:
+def class_id(
+    course_no: str, academic_year: str, semester: str, study_program: str
+) -> str:
     return f"{course_no}-{gregorian_year(academic_year)}-{semester}-{study_program}"
 
 
@@ -101,7 +103,9 @@ def instructors_from_detail(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
             "id": _text(row.get("instructorid")),
             **{field: _text(row.get(api)) for field, api in _API_NAME_FIELDS.items()},
         }
-        if not any(entry[field] for field in ("name_th", "surname_th", "name_en", "surname_en")):
+        if not any(
+            entry[field] for field in ("name_th", "surname_th", "name_en", "surname_en")
+        ):
             continue  # no one to name (e.g. a class with no instructor yet)
         # Without an id, the name itself is the best identity there is.
         identity = entry["id"] or "|".join(entry[field] for field in NAME_FIELDS[:4])
@@ -125,11 +129,15 @@ class CasInstructorReceiver:
 
     @classmethod
     def for_settings(cls) -> CasInstructorReceiver:
-        return cls(academic_year=settings.academic_years[0], semester=settings.semesters[0])
+        return cls(
+            academic_year=settings.academic_years[0], semester=settings.semesters[0]
+        )
 
     @property
     def checkpoint(self) -> Path:
-        return settings.checkpoint_path(checkpoint_name(self.academic_year, self.semester))
+        return settings.checkpoint_path(
+            checkpoint_name(self.academic_year, self.semester)
+        )
 
     def _url(self, endpoint: str) -> str:
         return f"{settings.cas_api_base_url.rstrip('/')}/{endpoint}"
@@ -163,33 +171,42 @@ class CasInstructorReceiver:
                 return response.json()
             except ValueError:
                 last_error = "response is not JSON"
-        raise RuntimeError(f"GET {url} {params} failed after {MAX_TRIES} tries: {last_error}")
+        raise RuntimeError(
+            f"GET {url} {params} failed after {MAX_TRIES} tries: {last_error}"
+        )
 
-    def list_course_nos(self, session: requests.Session, study_program: str) -> list[str]:
+    def list_course_nos(
+        self, session: requests.Session, study_program: str
+    ) -> list[str]:
         codes: list[str] = []
         offset = 0
         total = 0
         while True:
-            data = self._get(
-                session,
-                "course",
-                {
-                    "studyprogramsystem": study_program,
-                    "acadyear": gregorian_year(self.academic_year),
-                    "semester": self.semester,
-                    "coursecode": "",
-                    "coursename": "",
-                    "faculty": "",
-                    "examdate": "",
-                    "examstartshow": "",
-                    "examendshow": "",
-                    "limit": str(PAGE_SIZE),
-                    "offset": str(offset),
-                },
-            ) or {}
+            data = (
+                self._get(
+                    session,
+                    "course",
+                    {
+                        "studyprogramsystem": study_program,
+                        "acadyear": gregorian_year(self.academic_year),
+                        "semester": self.semester,
+                        "coursecode": "",
+                        "coursename": "",
+                        "faculty": "",
+                        "examdate": "",
+                        "examstartshow": "",
+                        "examendshow": "",
+                        "limit": str(PAGE_SIZE),
+                        "offset": str(offset),
+                    },
+                )
+                or {}
+            )
             batch = data.get("data") or []
             total = int(data.get("total") or total)
-            codes.extend(_text(row.get("coursecode")) for row in batch if row.get("coursecode"))
+            codes.extend(
+                _text(row.get("coursecode")) for row in batch if row.get("coursecode")
+            )
             if not batch or not data.get("hasMore"):
                 break
             offset += len(batch)
@@ -227,7 +244,7 @@ class CasInstructorReceiver:
             for line in handle:
                 try:
                     record = json.loads(line)
-                except Exception:  # noqa: BLE001 - truncated final line after a kill
+                except json.JSONDecodeError:  # truncated final line after a kill
                     continue
                 if self._in_scope(record):
                     records.append(record)
@@ -333,10 +350,15 @@ class CasInstructorReceiver:
             streak = 0
             with self.checkpoint.open("a", encoding="utf-8") as handle:
                 for index, (study_program, course_no) in enumerate(pending, start=1):
-                    classid = class_id(course_no, self.academic_year, self.semester, study_program)
+                    classid = class_id(
+                        course_no, self.academic_year, self.semester, study_program
+                    )
                     try:
                         data = self._get(
-                            session, "course-detail", {"classid": classid}, missing_ok=True
+                            session,
+                            "course-detail",
+                            {"classid": classid},
+                            missing_ok=True,
                         )
                     except RuntimeError as exc:
                         failed += 1
@@ -355,7 +377,9 @@ class CasInstructorReceiver:
                         "academic_year": self.academic_year,
                         "semester": self.semester,
                         "course_no": course_no,
-                        "instructors": instructors_from_detail((data or {}).get("data") or []),
+                        "instructors": instructors_from_detail(
+                            (data or {}).get("data") or []
+                        ),
                     }
                     handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                     handle.flush()
@@ -363,7 +387,9 @@ class CasInstructorReceiver:
                     if self.on_progress:
                         self.on_progress(index, len(pending))
                     if index % PROGRESS_EVERY == 0:
-                        logger.info("CAS instructors %d/%d (%s)", index, len(pending), classid)
+                        logger.info(
+                            "CAS instructors %d/%d (%s)", index, len(pending), classid
+                        )
                     time.sleep(delay)
 
                 if failed:

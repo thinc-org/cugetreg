@@ -23,7 +23,15 @@ from reg_scraper.processors.instructor_names import InstructorDirectory
 from reg_scraper.receivers import cas_instructor_receiver as cas
 
 
-def api_row(section, rowseq, abbr, instructor_id, th, en, position=("อาจารย์ ดร.", "Lecturer Dr.")):
+def api_row(
+    section,
+    rowseq,
+    abbr,
+    instructor_id,
+    th,
+    en,
+    position=("อาจารย์ ดร.", "Lecturer Dr."),
+):
     return {
         "section": section,
         "rowseq": rowseq,
@@ -126,8 +134,16 @@ class ReceiverTests(Base):
     def scrape(self, detail_responses, listing=None, fresh=False):
         """Run a scrape against a fake CAS; returns (rows, calls)."""
         listing = listing or [
-            {"data": [{"coursecode": "2110211"}, {"coursecode": "2110215"}], "total": 3, "hasMore": True},
-            {"data": [{"coursecode": "2110215"}, {"coursecode": "2110524"}], "total": 3, "hasMore": False},
+            {
+                "data": [{"coursecode": "2110211"}, {"coursecode": "2110215"}],
+                "total": 3,
+                "hasMore": True,
+            },
+            {
+                "data": [{"coursecode": "2110215"}, {"coursecode": "2110524"}],
+                "total": 3,
+                "hasMore": False,
+            },
         ]
         pages = iter(listing)
         calls = []
@@ -180,7 +196,9 @@ class ReceiverTests(Base):
                 "2110524": self.ok("2110524"),
             }
         )
-        self.assertEqual(sum(1 for kind, value in calls if value == "2110211-2026-2-S"), 1)
+        self.assertEqual(
+            sum(1 for kind, value in calls if value == "2110211-2026-2-S"), 1
+        )
         self.assertNotIn("2110211", {row["course_no"] for row in rows})
         self.assertTrue(cas.CasInstructorReceiver.for_settings().is_complete())
 
@@ -199,7 +217,11 @@ class ReceiverTests(Base):
     def test_interrupted_run_resumes_and_finished_run_refetches(self):
         failing = [response(500)] * cas.MAX_TRIES
         rows, _calls = self.scrape(
-            {"2110211": failing, "2110215": self.ok("2110215"), "2110524": self.ok("2110524")}
+            {
+                "2110211": failing,
+                "2110215": self.ok("2110215"),
+                "2110524": self.ok("2110524"),
+            }
         )
         self.assertNotIn("2110211", {row["course_no"] for row in rows})
         self.assertFalse(cas.CasInstructorReceiver.for_settings().is_complete())
@@ -208,7 +230,9 @@ class ReceiverTests(Base):
         _rows, calls = self.scrape(
             {"2110211": self.ok("2110211"), "2110215": None, "2110524": None}
         )
-        self.assertEqual([value for kind, value in calls if kind == "detail"], ["2110211-2026-2-S"])
+        self.assertEqual(
+            [value for kind, value in calls if kind == "detail"], ["2110211-2026-2-S"]
+        )
         self.assertTrue(cas.CasInstructorReceiver.for_settings().is_complete())
 
         # finished: the next run starts over
@@ -219,10 +243,19 @@ class ReceiverTests(Base):
 
     def test_stops_when_cas_looks_down_and_keeps_the_checkpoint(self):
         listing = [
-            {"data": [{"coursecode": code} for code in ("2110211", "2110215", "2110524", "2603312")],
-             "total": 4, "hasMore": False}
+            {
+                "data": [
+                    {"coursecode": code}
+                    for code in ("2110211", "2110215", "2110524", "2603312")
+                ],
+                "total": 4,
+                "hasMore": False,
+            }
         ]
-        down = {code: [response(502)] * cas.MAX_TRIES for code in ("2110215", "2110524", "2603312")}
+        down = {
+            code: [response(502)] * cas.MAX_TRIES
+            for code in ("2110215", "2110524", "2603312")
+        }
         with self.assertRaisesRegex(RuntimeError, "unreachable"):
             self.scrape({"2110211": self.ok("2110211"), **down}, listing=listing)
         receiver = cas.CasInstructorReceiver.for_settings()
@@ -232,8 +265,16 @@ class ReceiverTests(Base):
     def test_checkpoint_from_another_term_is_ignored(self):
         receiver = cas.CasInstructorReceiver.for_settings()
         receiver.checkpoint.write_text(
-            json.dumps({"study_program": "S", "academic_year": "2568", "semester": "2",
-                        "course_no": "2110211", "instructors": []}) + "\n",
+            json.dumps(
+                {
+                    "study_program": "S",
+                    "academic_year": "2568",
+                    "semester": "2",
+                    "course_no": "2110211",
+                    "instructors": [],
+                }
+            )
+            + "\n",
             encoding="utf-8",
         )
         self.assertEqual(receiver.records(), {})
@@ -241,8 +282,13 @@ class ReceiverTests(Base):
 
 def instructor_rows(code, program="S", year="2569", semester="2"):
     return [
-        {"study_program": program, "academic_year": year, "semester": semester,
-         "course_no": code, **row}
+        {
+            "study_program": program,
+            "academic_year": year,
+            "semester": semester,
+            "course_no": code,
+            **row,
+        }
         for row in cas.instructors_from_detail(DETAIL[code])
     ]
 
@@ -257,11 +303,23 @@ class CsvTests(Base):
         InstructorCsvExporter().export(instructor_rows("2110211"))
         header, rows = self.read()
         self.assertEqual(header, FIELDNAMES)
-        self.assertEqual(header[:3], ["course_no", "instructor_abbr", "instructor_full_name"])
         self.assertEqual(
-            [(row["course_no"], row["section"], row["instructor_abbr"], row["instructor_full_name"])
-             for row in rows],
-            [("2110211", "1", "NNN", "นภา นิลนนท์"), ("2110211", "1", "NNN", "นวล นาคนาม")],
+            header[:3], ["course_no", "instructor_abbr", "instructor_full_name"]
+        )
+        self.assertEqual(
+            [
+                (
+                    row["course_no"],
+                    row["section"],
+                    row["instructor_abbr"],
+                    row["instructor_full_name"],
+                )
+                for row in rows
+            ],
+            [
+                ("2110211", "1", "NNN", "นภา นิลนนท์"),
+                ("2110211", "1", "NNN", "นวล นาคนาม"),
+            ],
         )
         self.assertEqual(rows[1]["instructor_full_name_en"], "NUAN NAKNAM")
         self.assertEqual(rows[1]["instructor_id"], "9000002")
@@ -281,14 +339,30 @@ class CsvTests(Base):
 
 def course(code, sections, program="S", year="2569", semester="2"):
     return Course(
-        courseNo=code, abbrName="", courseNameEn="", courseNameTh="", faculty="21",
-        department="", credit=3, creditHours="", studyProgram=program,
-        academicYear=year, semester=semester,
+        courseNo=code,
+        abbrName="",
+        courseNameEn="",
+        courseNameTh="",
+        faculty="21",
+        department="",
+        credit=3,
+        creditHours="",
+        studyProgram=program,
+        academicYear=year,
+        semester=semester,
         sections=[
             Section(
-                sectionNo=no, closed=False, capacity={"current": 0, "max": 0},
-                classes=[ClassItem(type="LECT", dayOfWeek="MO", period=Period(start="09:00", end="12:00"),
-                                   teachers=teachers)],
+                sectionNo=no,
+                closed=False,
+                capacity={"current": 0, "max": 0},
+                classes=[
+                    ClassItem(
+                        type="LECT",
+                        dayOfWeek="MO",
+                        period=Period(start="09:00", end="12:00"),
+                        teachers=teachers,
+                    )
+                ],
             )
             for no, teachers in sections
         ],
@@ -322,8 +396,12 @@ class MatchingTests(Base):
         )
 
     def test_same_abbreviation_in_other_courses_is_someone_else(self):
-        self.assertEqual(self.names(course("2110524", [("1", ["KSC"])]))[0][0][1], "กมล สุขใจ")
-        self.assertEqual(self.names(course("2603312", [("1", ["KSC"])]))[0][0][1], "กานต์ แสงชัย")
+        self.assertEqual(
+            self.names(course("2110524", [("1", ["KSC"])]))[0][0][1], "กมล สุขใจ"
+        )
+        self.assertEqual(
+            self.names(course("2603312", [("1", ["KSC"])]))[0][0][1], "กานต์ แสงชัย"
+        )
 
     def test_no_match_keeps_the_abbreviation_only(self):
         for unmatched in (
@@ -333,18 +411,29 @@ class MatchingTests(Base):
             course("2110215", [("1", ["VKJ"])], year="2568"),  # another term
             course("2110215", [("1", ["VKJ"])], program="I"),  # another program
         ):
-            with self.subTest(course=unmatched.courseNo, section=unmatched.sections[0].sectionNo):
+            with self.subTest(
+                course=unmatched.courseNo, section=unmatched.sections[0].sectionNo
+            ):
                 enriched = EnrichProcessor().process([unmatched])[0]
                 cls = enriched.sections[0].classes[0]
                 self.assertEqual(cls.teacherNames, [])
-                self.assertEqual(cls.teachers, unmatched.sections[0].classes[0].teachers)
+                self.assertEqual(
+                    cls.teachers, unmatched.sections[0].classes[0].teachers
+                )
 
     def test_section_numbers_compare_as_numbers(self):
-        self.assertEqual(self.names(course("2110215", [("033", ["VKJ"])]))[0][0][0], "VKJ")
+        self.assertEqual(
+            self.names(course("2110215", [("033", ["VKJ"])]))[0][0][0], "VKJ"
+        )
 
     def test_counts_each_outcome_once_per_section_and_abbreviation(self):
         processor = EnrichProcessor()
-        processor.process([course("2110211", [("1", ["NNN"])]), course("2110215", [("1", ["VKJ", "ZZZ"])])])
+        processor.process(
+            [
+                course("2110211", [("1", ["NNN"])]),
+                course("2110215", [("1", ["VKJ", "ZZZ"])]),
+            ]
+        )
         self.assertEqual(
             dict(processor.instructors.outcomes),
             {"several people": 1, "one person": 1, "no match": 1},
@@ -355,7 +444,8 @@ class MatchingTests(Base):
         dumped = course_to_mongo_dump(enriched)["sections"][0]["classes"][0]
         self.assertEqual(dumped["teachers"], ["NNN"])
         self.assertEqual(
-            [name["instructorId"] for name in dumped["teacherNames"]], ["9000001", "9000002"]
+            [name["instructorId"] for name in dumped["teacherNames"]],
+            ["9000001", "9000002"],
         )
         self.assertEqual(dumped["teacherNames"][0]["fullNameEn"], "NAPA NILNON")
 
@@ -366,13 +456,17 @@ class MissingCsvTests(Base):
             with self.subTest(content=content):
                 if content is not None:
                     self.csv_path.write_text(content, encoding="utf-8")
-                enriched = EnrichProcessor().process([course("2110211", [("1", ["NNN"])])])[0]
+                enriched = EnrichProcessor().process(
+                    [course("2110211", [("1", ["NNN"])])]
+                )[0]
                 self.assertEqual(enriched.sections[0].classes[0].teacherNames, [])
                 self.assertEqual(enriched.sections[0].classes[0].teachers, ["NNN"])
 
     def test_empty_directory_resolves_nothing(self):
         directory = InstructorDirectory.load(self.csv_path)
-        self.assertEqual(directory.resolve(course("2110211", [("1", ["NNN"])]), "1", ["NNN"]), [])
+        self.assertEqual(
+            directory.resolve(course("2110211", [("1", ["NNN"])]), "1", ["NNN"]), []
+        )
 
 
 if __name__ == "__main__":

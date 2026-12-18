@@ -103,7 +103,10 @@ class InstructorDirectory:
                 )
                 bucket = names.setdefault(key, [])
                 identity = name.instructorId or name.fullName
-                if all((known.instructorId or known.fullName) != identity for known in bucket):
+                if all(
+                    (known.instructorId or known.fullName) != identity
+                    for known in bucket
+                ):
                     bucket.append(name)
 
         directory = cls(names)
@@ -117,7 +120,9 @@ class InstructorDirectory:
     def has_term(self, course: Course) -> bool:
         return (course.studyProgram, course.academicYear, course.semester) in self.terms
 
-    def resolve(self, course: Course, section_no: str, teachers: list[str]) -> list[TeacherName]:
+    def resolve(
+        self, course: Course, section_no: str, teachers: list[str]
+    ) -> list[TeacherName]:
         resolved: list[TeacherName] = []
         for teacher in teachers:
             abbr = normalize_abbr(teacher)
@@ -140,7 +145,11 @@ class InstructorDirectory:
             if counted not in self._counted:
                 self._counted.add(counted)
                 self.outcomes[
-                    "one person" if len(matches) == 1 else "several people" if matches else "no match"
+                    "one person"
+                    if len(matches) == 1
+                    else "several people"
+                    if matches
+                    else "no match"
                 ] += 1
 
             for match in matches:
@@ -162,6 +171,8 @@ class InstructorDirectory:
         logger.info(
             "Instructor names: %d (course, section, abbreviation) pairs — %s",
             total,
-            ", ".join(f"{label} {count}" for label, count in sorted(self.outcomes.items()))
+            ", ".join(
+                f"{label} {count}" for label, count in sorted(self.outcomes.items())
+            )
             or "none",
         )

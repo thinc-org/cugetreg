@@ -11,6 +11,50 @@
 </script>
 
 <script lang="ts">
+	// Abbreviations with the full names behind them. "NNN" is two people sharing
+	// one abbreviation in the same section; "ZZZ" has no known name, so it shows
+	// as plain text with no tooltip.
+	const instructorNamesData = [
+		{
+			section: '1',
+			seats: '12 / 40',
+			classes: [
+				{
+					teacher: 'NNN',
+					teachers: [
+						{
+							abbr: 'NNN',
+							names: [
+								{ th: 'สมชาย ใจดี', en: 'SOMCHAI JAIDEE' },
+								{ th: 'สมหญิง รักเรียน', en: 'SOMYING RAKRIAN' }
+							]
+						}
+					],
+					schedule: 'MON 09:00 - 12:00',
+					room: 'ENG3 305',
+					type: 'LECT'
+				}
+			]
+		},
+		{
+			section: '33',
+			seats: '30 / 40',
+			classes: [
+				{
+					teacher: 'CNP,VKJ,ZZZ',
+					teachers: [
+						{ abbr: 'CNP', names: [{ th: 'ชาญ นพคุณ', en: 'CHAN NOPPAKHUN' }] },
+						{ abbr: 'VKJ', names: [{ th: 'วีระ แก้วใจ', en: 'WEERA KAEWJAI' }] },
+						{ abbr: 'ZZZ', names: [] }
+					],
+					schedule: 'WE 13:00 - 16:00',
+					room: 'ENG3 306',
+					type: 'LECT'
+				}
+			]
+		}
+	];
+
 	const defaultData = [
 		{
 			section: '1',
@@ -207,3 +251,5 @@
 <Story name="Closed Sections" args={{ tableData: closedSectionsData }} />
 
 <Story name="Empty Table" args={{ tableData: [] }} />
+
+<Story name="Instructor Full Names" args={{ tableData: instructorNamesData, boxed: false }} />

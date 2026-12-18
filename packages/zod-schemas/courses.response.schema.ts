@@ -11,6 +11,15 @@ import {
   vote,
 } from "./constants.js";
 
+// Who an abbreviation in `professors` is. One entry per person: an abbreviation
+// two people share (2110211 sec 1 "NNN") has two entries with the same `abbr`.
+export const ProfessorNameSchema = z.object({
+  abbr: z.string(),
+  instructorId: z.string(),
+  fullName: z.string(),
+  fullNameEn: z.string(),
+});
+
 export const ClassSchema = z.object({
   id: z.string(),
   sectionId: z.string(),
@@ -21,7 +30,11 @@ export const ClassSchema = z.object({
   building: z.string().nullable(),
   room: z.string().nullable(),
   professors: z.array(z.string()),
+  // Only matched abbreviations are listed; absent or null when none are known.
+  professorNames: z.array(ProfessorNameSchema).nullish(),
 });
+
+export type ProfessorName = z.infer<typeof ProfessorNameSchema>;
 
 export const SectionSchema = z.object({
   id: z.string(),

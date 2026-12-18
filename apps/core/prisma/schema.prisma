@@ -371,6 +371,11 @@ model SectionClass {
   room        String?
   // DG0216 -> FK(???) 16 NAME_ABBR (PostgreSQL array type)
   professors  String[]  @map("professors")
+  // Who the abbreviations in `professors` are: [{ abbr, instructorId, fullName,
+  // fullNameEn }], one entry per person, only for abbreviations reg-scraper-py
+  // could match. An abbreviation two people share appears twice. NULL = never
+  // scraped with instructor names.
+  professorNames Json? @map("professor_names")
 
   // Computed by BEFORE INSERT/UPDATE trigger from period_start/period_end.
   periodStartMinutes Int? @map("period_start_minutes")

@@ -15,11 +15,22 @@ import type {
   GetCourseQuerySchema,
   GetCourseReviewQuerySchema,
 } from "@cugetreg/zod-schemas/courses";
-import type {
-  CourseDetails,
-  CourseReview,
-  GetCourseResponse,
+import {
+  type CourseDetails,
+  type CourseReview,
+  type GetCourseResponse,
+  type ProfessorName,
+  ProfessorNameSchema,
 } from "@cugetreg/zod-schemas/courses-response";
+
+const ProfessorNamesSchema = ProfessorNameSchema.array();
+
+/** course_class.professor_names is free-form JSONB to Prisma; anything that is
+ * not the shape reg-scraper-py writes counts as "no names", never a failed page. */
+function parseProfessorNames(value: unknown): ProfessorName[] {
+  const parsed = ProfessorNamesSchema.safeParse(value ?? []);
+  return parsed.success ? parsed.data : [];
+}
 
 //1.1 Query Course
 async function queryCourse(
@@ -293,7 +304,16 @@ async function getCourseDetail(
   }
 
   return {
-    course,
+    course: {
+      ...course,
+      sections: course.sections.map((section) => ({
+        ...section,
+        classes: section.classes.map((cls) => ({
+          ...cls,
+          professorNames: parseProfessorNames(cls.professorNames),
+        })),
+      })),
+    },
   };
 }
 

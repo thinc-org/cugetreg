@@ -1,7 +1,6 @@
-"""Offline checks for instructor full names: python -m unittest discover -s tests -v.
+"""offline tests for instructor full names
 
-The cases (course, section, abbreviation, who teaches what) are the real ones
-from cas.reg.chula.ac.th for 2569/2; the names and ids are made up.
+courses and abbrs are real but names and ids are made up
 """
 
 import csv
@@ -56,9 +55,9 @@ KSC_CP = ("KSC", "9000006", ("กมล", "สุขใจ"), ("KAMON", "SUKJAI"
 KSC_STAT = ("KSC", "9000007", ("กานต์", "แสงชัย"), ("KARN", "SAENGCHAI"))
 
 DETAIL = {
-    # one abbreviation, two different people, same section
+    # one abbr two different people same section
     "2110211": [api_row(1, 1, *NNN_A), api_row(1, 1, *NNN_B)],
-    # team teaching, every row listed twice
+    # team teaching and every row listed twice
     "2110215": [
         api_row(1, 1, *VKJ),
         api_row(1, 1, *VKJ),
@@ -132,7 +131,7 @@ class DetailRowTests(unittest.TestCase):
 
 class ReceiverTests(Base):
     def scrape(self, detail_responses, listing=None, fresh=False):
-        """Run a scrape against a fake CAS; returns (rows, calls)."""
+        """run a scrape against a fake cas and return rows and calls"""
         listing = listing or [
             {
                 "data": [{"coursecode": "2110211"}, {"coursecode": "2110215"}],
@@ -178,7 +177,7 @@ class ReceiverTests(Base):
         self.assertEqual([params["offset"] for params in lists], ["0", "2"])
         self.assertEqual(lists[0]["acadyear"], "2026")
         self.assertEqual(lists[0]["semester"], "2")
-        # every parameter is sent, empty or not
+        # every param is sent even empty ones
         self.assertEqual(lists[0]["faculty"], "")
         self.assertIn("examendshow", lists[0])
         self.assertEqual(
@@ -226,7 +225,7 @@ class ReceiverTests(Base):
         self.assertNotIn("2110211", {row["course_no"] for row in rows})
         self.assertFalse(cas.CasInstructorReceiver.for_settings().is_complete())
 
-        # resumes: only the course that failed is fetched
+        # resume only fetches the course that failed
         _rows, calls = self.scrape(
             {"2110211": self.ok("2110211"), "2110215": None, "2110524": None}
         )
@@ -235,7 +234,7 @@ class ReceiverTests(Base):
         )
         self.assertTrue(cas.CasInstructorReceiver.for_settings().is_complete())
 
-        # finished: the next run starts over
+        # finished run starts over next time
         _rows, calls = self.scrape(
             {code: self.ok(code) for code in ("2110211", "2110215", "2110524")}
         )
@@ -405,9 +404,9 @@ class MatchingTests(Base):
 
     def test_no_match_keeps_the_abbreviation_only(self):
         for unmatched in (
-            course("2110215", [("1", ["CNP"])]),  # CNP is not in section 1
-            course("2110215", [("2", ["VKJ"])]),  # section not in the CSV
-            course("2110999", [("1", ["VKJ"])]),  # course not in the CSV
+            course("2110215", [("1", ["CNP"])]),  # cnp not in section 1
+            course("2110215", [("2", ["VKJ"])]),  # section not in csv
+            course("2110999", [("1", ["VKJ"])]),  # course not in csv
             course("2110215", [("1", ["VKJ"])], year="2568"),  # another term
             course("2110215", [("1", ["VKJ"])], program="I"),  # another program
         ):

@@ -91,8 +91,7 @@ class Settings(BaseSettings):
     gened_delay_ms: int = 200
     gened_fallback_type: str = "GENED"
 
-    # The JSON API behind cas.reg.chula.ac.th/class/course-schedule — the only
-    # Reg Chula source that has instructor full names, not just abbreviations.
+    # cas api has instructor full names
     cas_api_base_url: str = "https://cas.reg.chula.ac.th/class/api/course-studies"
     cas_delay_ms: int = 300
     instructors_path: str = "data/instructors.csv"

@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class EnrichProcessor(Processor[list[Course], list[Course]]):
-    """Applies CSV descriptions, overrides.json genEd types and instructor names.
+    """Applies CSV descriptions and overrides.json genEd types.
 
     Descriptions come from two sources and are merged **per language**: CUCIS (the
     CSV) first, then the GenEd site for whichever language CUCIS left blank. CUCIS
@@ -22,10 +22,6 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
     surprisingly often — in one language (2307206 Earth Sciences has Thai only,
     3404117 Introduction to Law English only) or in both (2604362 Personal
     Finance), while the GenEd site has both. Those used to export empty.
-
-    Instructor full names come from INSTRUCTORS_PATH (see instructor_names.py for
-    how an abbreviation is matched). Without that file every class still has its
-    abbreviations, as before, and the run does not fail.
     """
 
     def __init__(self) -> None:
@@ -33,6 +29,7 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
         self.gened_descriptions: dict[str, dict[str, str]] = {}
         self.overrides: dict[str, GenEdType] = {}
         self._load_sources()
+        # full names from the instructor csv and abbr only if it is missing
         self.instructors = InstructorDirectory.load(
             settings.resolve_path(settings.instructors_path)
         )

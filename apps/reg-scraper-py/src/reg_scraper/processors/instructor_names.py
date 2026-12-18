@@ -1,23 +1,8 @@
-"""Matches the abbreviations on each class to the instructor CSV.
+"""match each class abbr to full names from the instructor csv
 
-The key is (study program, academic year, semester, course, section,
-abbreviation), and every part of it is needed:
-
-- Course: "KSC" is three different people in 2110524, 2603312 and 2604433.
-- Section: an abbreviation can be one person in one section and someone else in
-  another, and the servlet page gives the section, so there is no reason to guess.
-- Term: the CSV is written for one term, and a stale one must not match.
-
-What a key gives back:
-
-- one instructor: that name.
-- several (2110211 sec 1 "NNN" is two people): every name, as Reg Chula itself
-  lists them all against that one abbreviation.
-- nothing: no name. The class keeps its abbreviation in `teachers` as always.
-
-There is deliberately no looser fallback (same abbreviation elsewhere in the
-course, or in another course). When the key does not match, the person cannot
-be confirmed, and showing a wrong full name is worse than showing none.
+only an exact match on program year semester course section and abbr counts
+one abbr can be two people so we keep every name
+no match means abbr only since a wrong name is worse than none
 """
 
 from __future__ import annotations
@@ -36,7 +21,7 @@ from reg_scraper.receivers.cas_instructor_receiver import (
 
 logger = logging.getLogger(__name__)
 
-# (study_program, academic_year, semester, course_no, section, abbr)
+# program year semester course section abbr
 Key = tuple[str, str, str, str, str, str]
 
 REQUIRED_COLUMNS = {
@@ -54,8 +39,7 @@ class InstructorDirectory:
     def __init__(self, names: dict[Key, list[TeacherName]] | None = None) -> None:
         self.names = names or {}
         self.terms = {key[:3] for key in self.names}
-        # Distinct (program, course, section, abbreviation) seen while resolving,
-        # by outcome: one person / several people / no match.
+        # how each abbr matched for the log summary
         self.outcomes: Counter[str] = Counter()
         self._counted: set[tuple[str, ...]] = set()
 

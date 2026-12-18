@@ -61,8 +61,9 @@ class ScraperPipeline:
         return len(rows)
 
     def run_instructors(self, fresh: bool = False) -> int:
-        """Instructor full names from CAS. Never run by `scrape`: a term is ~9.8k
-        requests, so it is its own command, and `scrape` only reads its CSV."""
+        """instructor full names from cas
+        too slow for the daily scrape so it is its own command
+        """
         logger.info("=== Instructor names (cas.reg.chula.ac.th) ===")
         InstructorCsvExporter.check_writable()
         rows = CasInstructorReceiver.for_settings().scrape(fresh=fresh)

@@ -1,29 +1,7 @@
-"""Instructor full names from the new CAS Reg Chula site.
+"""get instructor full names from the cas reg chula api
 
-The servlet pages the daily scrape parses print only an abbreviation per class
-("NNN"). The course-schedule SPA at cas.reg.chula.ac.th/class/course-schedule is
-backed by a JSON API that also says who each abbreviation is:
-
-    course?studyprogramsystem=S&acadyear=2026&semester=2&...&limit=500&offset=0
-        Every course in the term. The server caps limit at 500, so page on
-        offset until hasMore is false. Every query parameter has to be sent,
-        empty or not.
-    course-detail?classid=2110101-2026-2-S
-        One row per (section, rowseq, instructor) with instructorid and the
-        Thai/English name. 404 when the course is not offered in that program.
-
-acadyear is Gregorian (BE - 543). Everything this module stores stays BE, like
-the rest of the scraper.
-
-The rows need deduplicating: a team-taught class repeats section + rowseq once
-per instructor, and some rows are exact duplicates (2110215 sec 33). An
-abbreviation is not an identity either. "KSC" is three different people in
-2110524, 2603312 and 2604433, and "NNN" is two different people in the *same*
-section of 2110211. instructorid is the stable key, so each course keeps one
-entry per (section, abbreviation, instructorid).
-
-A term is ~9.8k courses (2569/2: S 8105, T 165, I 1514) on an on-prem server,
-so requests go one at a time, CAS_DELAY_MS apart, with backoff on errors.
+one course at a time with a delay so we dont hammer their server
+same abbr can be different people so instructor id is the real key
 """
 
 from __future__ import annotations
@@ -44,9 +22,9 @@ from reg_scraper.receivers.reg_chula_receiver import create_session
 
 logger = logging.getLogger(__name__)
 
-PAGE_SIZE = 500  # the server's own cap
+PAGE_SIZE = 500  # server max
 MAX_TRIES = 5
-BACKOFF_SECONDS = 2  # 2, 4, 8, 16 s between tries
+BACKOFF_SECONDS = 2  # doubles on each retry
 PROGRESS_EVERY = 200
 
 NAME_FIELDS = (
@@ -68,7 +46,7 @@ _API_NAME_FIELDS = {
 
 
 def gregorian_year(academic_year: str) -> str:
-    """CAS wants 2026 where Reg Chula's servlet pages say 2569."""
+    """cas wants 2026 not 2569"""
     return str(int(academic_year) - 543)
 
 
@@ -79,7 +57,7 @@ def class_id(
 
 
 def normalize_section(value: Any) -> str:
-    """CAS sends section 1 (an int), the servlet page "1"; both become "1"."""
+    """cas sends section as a number so make it a plain string"""
     text = str(value if value is not None else "").strip()
     return str(int(text)) if text.isdigit() else text
 
@@ -93,7 +71,7 @@ def _text(value: Any) -> str:
 
 
 def instructors_from_detail(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """One entry per (section, abbreviation, instructor) from course-detail rows."""
+    """one entry per section abbr and instructor with dupes removed"""
     seen: set[tuple[str, str, str]] = set()
     instructors: list[dict[str, str]] = []
     for row in rows:
@@ -106,8 +84,8 @@ def instructors_from_detail(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
         if not any(
             entry[field] for field in ("name_th", "surname_th", "name_en", "surname_en")
         ):
-            continue  # no one to name (e.g. a class with no instructor yet)
-        # Without an id, the name itself is the best identity there is.
+            continue  # no instructor yet
+        # no id so use the name
         identity = entry["id"] or "|".join(entry[field] for field in NAME_FIELDS[:4])
         key = (entry["section"], entry["abbr"], identity)
         if key in seen:
@@ -150,8 +128,9 @@ class CasInstructorReceiver:
         *,
         missing_ok: bool = False,
     ) -> dict[str, Any] | None:
-        """GET with backoff on timeouts and errors. A 404 is an answer, not an
-        error, when missing_ok: the course is not offered in that program."""
+        """get with retry and backoff
+        404 with missing ok means the course is not in that program
+        """
         url = self._url(endpoint)
         last_error = ""
         for attempt in range(MAX_TRIES):
@@ -228,7 +207,7 @@ class CasInstructorReceiver:
             )
         return unique
 
-    # -- checkpoint ---------------------------------------------------------
+    # checkpoint
 
     def _in_scope(self, record: dict[str, Any]) -> bool:
         return (
@@ -244,14 +223,14 @@ class CasInstructorReceiver:
             for line in handle:
                 try:
                     record = json.loads(line)
-                except json.JSONDecodeError:  # truncated final line after a kill
+                except json.JSONDecodeError:  # half written last line
                     continue
                 if self._in_scope(record):
                     records.append(record)
         return records
 
     def records(self) -> dict[tuple[str, str], dict[str, Any]]:
-        """Latest record per (study program, course)."""
+        """latest record per program and course"""
         return {
             (record["study_program"], record["course_no"]): record
             for record in self._read()
@@ -269,8 +248,7 @@ class CasInstructorReceiver:
             logger.info("--fresh: removing %s", self.checkpoint)
             self.checkpoint.unlink()
         elif self.is_complete():
-            # Resuming is for an interrupted run. A finished one is refetched,
-            # or instructors reassigned since it ran would never be picked up.
+            # last run finished so fetch again to pick up changes
             logger.info(
                 "%s is from a finished run -> refetching every course "
                 "(`instructors --rebuild` rewrites the CSV from it without a refetch)",
@@ -286,7 +264,7 @@ class CasInstructorReceiver:
             )
 
     def rows_from_checkpoint(self) -> list[dict[str, str]]:
-        """One row per (study program, course, section, abbreviation, instructor)."""
+        """one row per program course section abbr and instructor"""
         rows = [
             {
                 "study_program": record["study_program"],
@@ -310,7 +288,7 @@ class CasInstructorReceiver:
         )
         return rows
 
-    # -- scrape -------------------------------------------------------------
+    # scrape
 
     def _targets(self, session: requests.Session) -> list[tuple[str, str]]:
         targets: list[tuple[str, str]] = []

@@ -23,7 +23,7 @@ class ExamPeriod(BaseModel):
 
 
 class TeacherName(BaseModel):
-    """Who an abbreviation in `teachers` is, from the instructor CSV."""
+    """full name for one abbr from the instructor csv"""
 
     abbr: str
     instructorId: str = ""
@@ -38,8 +38,7 @@ class ClassItem(BaseModel):
     building: str | None = None
     room: str | None = None
     teachers: list[str] = Field(default_factory=list)
-    # Only abbreviations that could be matched; one entry per person, so an
-    # abbreviation two people share in this section appears twice.
+    # only matched abbrs and one entry per person
     teacherNames: list[TeacherName] = Field(default_factory=list)
 
 

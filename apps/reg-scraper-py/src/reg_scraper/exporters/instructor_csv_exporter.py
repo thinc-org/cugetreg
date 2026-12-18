@@ -1,11 +1,6 @@
-"""Writes the instructor CSV: who each abbreviation in a course's section is.
+"""write the instructor csv that the daily scrape and backoffice use
 
-Read by EnrichProcessor during the daily scrape, and meant for Backoffice as is.
-The first three columns are the ones the issue asked for; the rest are what it
-takes to tell apart the same abbreviation in different courses, terms, sections
-or people. One row per (study program, term, course, section, abbreviation,
-instructor), so a team-taught section has a row per instructor and an
-abbreviation two people share (2110211 sec 1 "NNN") has two rows.
+one row per program term course section abbr and instructor
 """
 
 from __future__ import annotations
@@ -45,7 +40,7 @@ def instructor_row_to_csv_row(row: dict[str, Any]) -> dict[str, str]:
     return {
         "course_no": row["course_no"],
         "instructor_abbr": row.get("abbr", ""),
-        # Thai, which every row seen so far has; English only if it ever does not.
+        # thai name or english if thai is missing
         "instructor_full_name": _join(row.get("name_th", ""), row.get("surname_th", ""))
         or full_name_en,
         "instructor_full_name_en": full_name_en,
@@ -66,12 +61,7 @@ class InstructorCsvExporter(Exporter[list[dict[str, Any]]]):
 
     @classmethod
     def check_writable(cls) -> None:
-        """Fail in the first second, not at the end of an hour of fetching.
-
-        Matters in the Docker image: the package is installed, not editable, so
-        a relative INSTRUCTORS_PATH resolves inside site-packages, which the
-        scraper user cannot write. Deployment sets it to /data/instructors.csv.
-        """
+        """fail fast before the long fetch if we cant write the csv"""
         path = cls.path()
         probe = path.with_name(path.name + ".partial")
         try:
@@ -87,17 +77,15 @@ class InstructorCsvExporter(Exporter[list[dict[str, Any]]]):
     def export(self, rows: list[dict[str, Any]]) -> None:
         output_path = self.path()
         if not rows:
-            # An outage or a wrong CAS_API_BASE_URL looks exactly like this, and
-            # overwriting a good file with it would strip every full name.
+            # empty usually means cas was down so keep the old file
             raise RuntimeError(
                 f"No instructor rows to write; leaving {output_path} as it is"
             )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        # Written beside the target and swapped in, so a scrape reading the
-        # file at the same moment sees the old one or the new one, never half.
+        # write a temp file then swap so no one reads half a file
         partial = output_path.with_name(output_path.name + ".partial")
-        # BOM so Excel shows Thai correctly
+        # bom so excel shows thai
         with partial.open("w", newline="", encoding="utf-8-sig") as handle:
             writer = csv.DictWriter(handle, fieldnames=FIELDNAMES)
             writer.writeheader()

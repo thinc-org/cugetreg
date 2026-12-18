@@ -32,7 +32,7 @@ Scraper JSON uses `semester: "1"|"2"|"3"`. Postgres exporter maps to `FIRST`/`SE
 | Seat capacity (regis/max) | Guarantee concurrent runs never overlap unless deployed via the CronJob below (local CLI runs have no lock) |
 | Exam dates (midterm/final) when present, in UTC | Replace v1 NestJS scraper in production yet |
 | Upsert into v2 PostgreSQL schema | |
-| Instructor full names per course section (`instructors`, a separate command — see [Instructor full names](#instructor-full-names)) | Write instructor full names to Postgres (no column for them yet) |
+| Instructor full names per course section (`instructors`, a separate command — see [Instructor full names](#instructor-full-names)) | |
 
 Runs on a schedule (daily) as a Kubernetes `CronJob` when deployed via `cugetregv2-gitops` — see [Deployment](#deployment). Locally it's still manual CLI (`pnpm scraper:run`).
 
@@ -781,10 +781,15 @@ still exports, with abbreviations only.
 | `KLK` in 2401619 sec 1 is two people too, printed `KLK, KLK` | The same thing, the other way round |
 | 2110215 sec 33 lists each of `CNP`, `PVK`, `VKJ` twice per class | Rows repeat and must be deduplicated, by instructor id |
 
-**Not in Postgres yet.** `course_class.professors` is a text array of
-abbreviations and there is no column for names, so `PostgresExporter` is
-unchanged: full names reach `courses.json` and the CSV, not the API. Serving
-them needs a schema change in `apps/core` first.
+**In Postgres** they go to `course_class.professor_names` (JSONB, added by the
+`apps/core` migration `20261218000000_add_professor_names`), the same list as
+`teacherNames`. `professors` stays the abbreviations, as before. The course API
+returns the column as `professorNames` and the course page shows each name on
+hover/tap over its abbreviation.
+
+The export checks that the column exists before writing it. A scraper deployed
+ahead of the migration logs a warning and exports without names rather than
+failing the run's single transaction.
 
 ---
 

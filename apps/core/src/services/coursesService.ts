@@ -15,11 +15,21 @@ import type {
   GetCourseQuerySchema,
   GetCourseReviewQuerySchema,
 } from "@cugetreg/zod-schemas/courses";
-import type {
-  CourseDetails,
-  CourseReview,
-  GetCourseResponse,
+import {
+  type CourseDetails,
+  type CourseReview,
+  type GetCourseResponse,
+  type ProfessorName,
+  ProfessorNameSchema,
 } from "@cugetreg/zod-schemas/courses-response";
+
+const ProfessorNamesSchema = ProfessorNameSchema.array();
+
+// bad or missing data means no names so the page still loads
+function parseProfessorNames(value: unknown): ProfessorName[] {
+  const parsed = ProfessorNamesSchema.safeParse(value ?? []);
+  return parsed.success ? parsed.data : [];
+}
 
 //1.1 Query Course
 async function queryCourse(
@@ -293,7 +303,16 @@ async function getCourseDetail(
   }
 
   return {
-    course,
+    course: {
+      ...course,
+      sections: course.sections.map((section) => ({
+        ...section,
+        classes: section.classes.map((cls) => ({
+          ...cls,
+          professorNames: parseProfessorNames(cls.professorNames),
+        })),
+      })),
+    },
   };
 }
 

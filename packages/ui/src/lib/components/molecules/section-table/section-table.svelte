@@ -229,9 +229,11 @@
 		room: roomNumber
 	})}
 
+	<!-- ignore tap focus or one tap opens and closes it right away -->
 	<Tooltip.Root
 		open={openTooltipId === locationId}
 		disableCloseOnTriggerClick={isMobile.current}
+		ignoreNonKeyboardFocus
 		onOpenChange={(open) => {
 			if (open) openTooltipId = locationId;
 			else if (openTooltipId === locationId) openTooltipId = null;
@@ -284,6 +286,7 @@
 					<Tooltip.Root
 						open={openTooltipId === tooltipId}
 						disableCloseOnTriggerClick={isMobile.current}
+						ignoreNonKeyboardFocus
 						onOpenChange={(open) => {
 							if (open) openTooltipId = tooltipId;
 							else if (openTooltipId === tooltipId) openTooltipId = null;

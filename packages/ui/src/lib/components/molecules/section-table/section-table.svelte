@@ -73,6 +73,8 @@
 	};
 
 	const isMobile = new MediaQuery('max-width: 767px', false);
+	// phones and touch screens like tablets open teacher tooltips on tap
+	const tapToOpen = new MediaQuery('(max-width: 767px), (hover: none)', false);
 	// only one tooltip open at a time for rooms and teachers
 	let openTooltipId = $state<string | null>(null);
 
@@ -229,11 +231,9 @@
 		room: roomNumber
 	})}
 
-	<!-- ignore tap focus or one tap opens and closes it right away -->
 	<Tooltip.Root
 		open={openTooltipId === locationId}
 		disableCloseOnTriggerClick={isMobile.current}
-		ignoreNonKeyboardFocus
 		onOpenChange={(open) => {
 			if (open) openTooltipId = locationId;
 			else if (openTooltipId === locationId) openTooltipId = null;
@@ -283,9 +283,10 @@
 			<span class="inline-flex after:content-[','] last:after:content-none">
 				{#if teacher.names.length}
 					{@const tooltipId = `teacher-${rowId}-${k}`}
+					<!-- ignore tap focus or one tap opens and closes it right away -->
 					<Tooltip.Root
 						open={openTooltipId === tooltipId}
-						disableCloseOnTriggerClick={isMobile.current}
+						disableCloseOnTriggerClick={tapToOpen.current}
 						ignoreNonKeyboardFocus
 						onOpenChange={(open) => {
 							if (open) openTooltipId = tooltipId;
@@ -296,7 +297,7 @@
 						<Tooltip.Trigger
 							class="cursor-pointer p-0 text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
 							onclick={() => {
-								if (isMobile.current) {
+								if (tapToOpen.current) {
 									openTooltipId = openTooltipId === tooltipId ? null : tooltipId;
 								}
 							}}

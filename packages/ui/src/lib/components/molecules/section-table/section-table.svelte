@@ -290,12 +290,10 @@
 							else if (openTooltipId === tooltipId) openTooltipId = null;
 						}}
 					>
+						<!-- Always underlined (dotted), so it reads as something to hover or tap;
+						an abbreviation with no known name stays plain text. -->
 						<Tooltip.Trigger
-							class={`cursor-pointer p-0 text-left ${
-								isMobile.current
-									? 'underline decoration-dotted underline-offset-2'
-									: 'hover:underline'
-							}`}
+							class="cursor-pointer p-0 text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
 							onclick={() => {
 								if (isMobile.current) {
 									openTooltipId = openTooltipId === tooltipId ? null : tooltipId;

@@ -6,12 +6,14 @@ from itertools import groupby
 
 from reg_scraper.config import settings
 from reg_scraper.exporters.csv_desc_exporter import CsvDescExporter
+from reg_scraper.exporters.instructor_csv_exporter import InstructorCsvExporter
 from reg_scraper.exporters.json_exporter import JsonExporter
 from reg_scraper.exporters.overrides_exporter import OverridesExporter
 from reg_scraper.exporters.postgres_exporter import PostgresExporter
 from reg_scraper.models import Course, ScrapeTarget, ScraperStatus
 from reg_scraper.processors.course_html_processor import CourseHtmlProcessor
 from reg_scraper.processors.enrich_processor import EnrichProcessor
+from reg_scraper.receivers.cas_instructor_receiver import CasInstructorReceiver
 from reg_scraper.receivers.cucis_receiver import LOOKUP_SECONDS, CucisReceiver
 from reg_scraper.receivers.gened_receiver import GenEdReceiver
 from reg_scraper.receivers.reg_chula_receiver import RegChulaCheckpoint, RegChulaReceiver
@@ -56,6 +58,15 @@ class ScraperPipeline:
         logger.info("=== GenEd override phase (gened.chula.ac.th) ===")
         rows = GenEdReceiver().scrape(fresh=fresh)
         OverridesExporter().export(rows)
+        return len(rows)
+
+    def run_instructors(self, fresh: bool = False) -> int:
+        """Instructor full names from CAS. Never run by `scrape`: a term is ~9.8k
+        requests, so it is its own command, and `scrape` only reads its CSV."""
+        logger.info("=== Instructor names (cas.reg.chula.ac.th) ===")
+        InstructorCsvExporter.check_writable()
+        rows = CasInstructorReceiver.for_settings().scrape(fresh=fresh)
+        InstructorCsvExporter().export(rows)
         return len(rows)
 
     def _run_side_inputs(self, started: datetime) -> None:

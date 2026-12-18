@@ -8,12 +8,13 @@ from pathlib import Path
 from reg_scraper.config import settings
 from reg_scraper.models import Course, GenEdType
 from reg_scraper.processors.base import Processor
+from reg_scraper.processors.instructor_names import InstructorDirectory
 
 logger = logging.getLogger(__name__)
 
 
 class EnrichProcessor(Processor[list[Course], list[Course]]):
-    """Applies CSV descriptions and overrides.json genEd types.
+    """Applies CSV descriptions, overrides.json genEd types and instructor names.
 
     Descriptions come from two sources and are merged **per language**: CUCIS (the
     CSV) first, then the GenEd site for whichever language CUCIS left blank. CUCIS
@@ -21,6 +22,10 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
     surprisingly often — in one language (2307206 Earth Sciences has Thai only,
     3404117 Introduction to Law English only) or in both (2604362 Personal
     Finance), while the GenEd site has both. Those used to export empty.
+
+    Instructor full names come from INSTRUCTORS_PATH (see instructor_names.py for
+    how an abbreviation is matched). Without that file every class still has its
+    abbreviations, as before, and the run does not fail.
     """
 
     def __init__(self) -> None:
@@ -28,6 +33,9 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
         self.gened_descriptions: dict[str, dict[str, str]] = {}
         self.overrides: dict[str, GenEdType] = {}
         self._load_sources()
+        self.instructors = InstructorDirectory.load(
+            settings.resolve_path(settings.instructors_path)
+        )
 
     def _load_sources(self) -> None:
         desc_path = settings.course_desc_path.strip()
@@ -114,6 +122,13 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
             for section in course.sections:
                 section_data = section.model_dump()
                 section_data["genEdType"] = gen_ed
+                for class_data, cls in zip(section_data["classes"], section.classes):
+                    class_data["teacherNames"] = [
+                        name.model_dump()
+                        for name in self.instructors.resolve(
+                            course, section.sectionNo, cls.teachers
+                        )
+                    ]
                 sections.append(section_data)
             data["sections"] = sections
 
@@ -124,4 +139,5 @@ class EnrichProcessor(Processor[list[Course], list[Course]]):
                 "Filled %d description field(s) from the GenEd site where CUCIS had none",
                 filled_from_gened,
             )
+        self.instructors.log_summary(courses)
         return enriched

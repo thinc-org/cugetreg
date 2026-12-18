@@ -68,36 +68,63 @@ class ProfessorNamesExportTests(unittest.TestCase):
         from reg_scraper.models import ClassItem, Course, Period, Section, TeacherName
 
         course = Course(
-            courseNo="2110211", abbrName="", courseNameEn="", courseNameTh="", faculty="21",
-            department="", credit=3, creditHours="", studyProgram="S",
-            academicYear="2569", semester="2",
-            sections=[Section(
-                sectionNo="1", closed=False, capacity={"current": 0, "max": 0},
-                classes=[ClassItem(
-                    type="LECT", dayOfWeek="MO", period=Period(start="09:00", end="12:00"),
-                    teachers=["NNN"],
-                    teacherNames=[
-                        TeacherName(abbr="NNN", instructorId="1", fullName="ก ข", fullNameEn="A B"),
-                        TeacherName(abbr="NNN", instructorId="2", fullName="ค ง", fullNameEn="C D"),
+            courseNo="2110211",
+            abbrName="",
+            courseNameEn="",
+            courseNameTh="",
+            faculty="21",
+            department="",
+            credit=3,
+            creditHours="",
+            studyProgram="S",
+            academicYear="2569",
+            semester="2",
+            sections=[
+                Section(
+                    sectionNo="1",
+                    closed=False,
+                    capacity={"current": 0, "max": 0},
+                    classes=[
+                        ClassItem(
+                            type="LECT",
+                            dayOfWeek="MO",
+                            period=Period(start="09:00", end="12:00"),
+                            teachers=["NNN"],
+                            teacherNames=[
+                                TeacherName(
+                                    abbr="NNN",
+                                    instructorId="1",
+                                    fullName="ก ข",
+                                    fullNameEn="A B",
+                                ),
+                                TeacherName(
+                                    abbr="NNN",
+                                    instructorId="2",
+                                    fullName="ค ง",
+                                    fullNameEn="C D",
+                                ),
+                            ],
+                        )
                     ],
-                )],
-            )],
+                )
+            ],
         )
         cursor = FakeCursor(has_column)
         with patch.object(
             postgres_exporter.psycopg, "connect", return_value=FakeConnection(cursor)
         ):
             postgres_exporter.PostgresExporter().export([course])
-        return next((sql, params) for sql, params in cursor.executed
-                    if sql.startswith("INSERT INTO course_class"))
+        return next(
+            (sql, params)
+            for sql, params in cursor.executed
+            if sql.startswith("INSERT INTO course_class")
+        )
 
     def test_writes_names_when_the_column_exists(self):
         sql, params = self.export(has_column=True)
         self.assertIn("professors, professor_names, created_at", sql)
         self.assertEqual(sql.count("%s"), len(params))
-        self.assertEqual(
-            [name["instructorId"] for name in params[-1].obj], ["1", "2"]
-        )
+        self.assertEqual([name["instructorId"] for name in params[-1].obj], ["1", "2"])
 
     def test_skips_names_before_the_migration(self):
         with self.assertLogs("reg_scraper.exporters.postgres_exporter", "WARNING"):

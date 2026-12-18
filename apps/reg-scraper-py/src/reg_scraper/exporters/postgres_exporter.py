@@ -94,7 +94,9 @@ class PostgresExporter(Exporter[list[Course]]):
                 # Added by apps/core migration 20261218000000_add_professor_names.
                 # The export is one transaction, so writing a column the database
                 # does not have yet would lose the whole run; skip it instead.
-                self.write_professor_names = has_column(cur, "course_class", "professor_names")
+                self.write_professor_names = has_column(
+                    cur, "course_class", "professor_names"
+                )
                 if not self.write_professor_names:
                     logger.warning(
                         "course_class.professor_names does not exist yet (apps/core "
@@ -261,7 +263,9 @@ class PostgresExporter(Exporter[list[Course]]):
                 )
                 if self.write_professor_names:
                     columns += ", professor_names"
-                    values.append(Jsonb([name.model_dump() for name in cls.teacherNames]))
+                    values.append(
+                        Jsonb([name.model_dump() for name in cls.teacherNames])
+                    )
                 placeholders = ", ".join(["%s"] * len(values))
                 cur.execute(
                     f"""

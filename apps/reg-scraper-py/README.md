@@ -804,8 +804,6 @@ apps/reg-scraper-py/
     ├── models.py
     ├── receivers/
     │   ├── reg_chula_receiver.py
-    │   ├── cucis_receiver.py
-    │   ├── gened_receiver.py
     │   └── cas_instructor_receiver.py
     ├── processors/
     │   ├── course_html_processor.py
@@ -814,8 +812,6 @@ apps/reg-scraper-py/
     └── exporters/
         ├── json_exporter.py
         ├── postgres_exporter.py
-        ├── csv_desc_exporter.py
-        ├── overrides_exporter.py
         └── instructor_csv_exporter.py
 ```
 

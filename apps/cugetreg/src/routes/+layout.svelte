@@ -297,11 +297,3 @@
     <ReportProblem href={GOOGLE_FORM_URL} />
   {/if}
 </div>
-
-<button
-  type="button"
-  class="bg-surface text-on-surface-var focus-visible:outline-primary fixed bottom-2 left-2 z-10 rounded-full px-3 py-1 text-xs shadow-sm hover:cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-  onclick={() => ($showCookiePreferences = true)}
->
-  {t('cookiePreferences')}
-</button>

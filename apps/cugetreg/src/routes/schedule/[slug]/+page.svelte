@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { useSession } from '$lib/auth-client';
   import ExamsList from '$lib/components/exams-list.svelte';
+  import Footer from '$lib/components/footer.svelte';
   import TimetableBlockGroup from '$lib/components/timetable-block-group.svelte';
   import { useCartActions } from '$lib/stores/user-cart';
   import {
@@ -25,7 +26,6 @@
   import { TimeTable as Timetable } from '@cugetreg/ui/atoms/timetable';
   import { YearSemesterChip } from '@cugetreg/ui/atoms/yearsemester-chip';
   import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
 
   import type { PageProps } from './$types';
 

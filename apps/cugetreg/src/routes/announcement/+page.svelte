@@ -2,11 +2,11 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api } from '$lib/api';
+  import Footer from '$lib/components/footer.svelte';
 
   import { Loader2 } from 'lucide-svelte';
 
   import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
 
   interface Announcement {
     id: string;

@@ -1,3 +1,4 @@
+import { trackEvent } from '$lib/analytics';
 import { api } from '$lib/api';
 
 import { isCancel } from 'axios';
@@ -48,6 +49,7 @@ export class CourseResults {
   #offset = 0;
   #generation = 0;
   #controller?: AbortController;
+  #lastTrackedSearch = '';
 
   constructor({ limit = 20 }: CourseResultsOptions = {}) {
     this.#limit = limit;
@@ -111,6 +113,15 @@ export class CourseResults {
 
       if (reset) {
         this.courses = mapped;
+        if (!query.search) {
+          this.#lastTrackedSearch = '';
+        } else if (query.search !== this.#lastTrackedSearch) {
+          this.#lastTrackedSearch = query.search;
+          trackEvent('search', {
+            query_length: query.search.length,
+            results_count: this.totalResults,
+          });
+        }
         return;
       }
 

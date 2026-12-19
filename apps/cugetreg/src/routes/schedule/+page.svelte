@@ -1,5 +1,6 @@
 <script lang="ts">
   import { browser } from '$app/environment';
+  import { trackEvent } from '$lib/analytics';
   import { useSession } from '$lib/auth-client';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import ExamsList from '$lib/components/exams-list.svelte';
@@ -698,7 +699,11 @@
                   aria-label={t('copyLink')}
                   onclick={() => {
                     if (publicCartURL) {
-                      navigator.clipboard.writeText(publicCartURL);
+                      navigator.clipboard
+                        .writeText(publicCartURL)
+                        .then(() =>
+                          trackEvent('share_schedule', { method: 'clipboard' }),
+                        );
                     }
                   }}
                 >

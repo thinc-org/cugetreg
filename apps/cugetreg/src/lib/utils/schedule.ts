@@ -1,3 +1,5 @@
+import { trackEvent } from '$lib/analytics';
+
 import html2canvas from 'html2canvas-pro';
 
 import { defineMessages, type Locale, translate } from '@cugetreg/ui/i18n';
@@ -55,6 +57,7 @@ export async function screenshotTimetable(
   link.download = `${name}_timetable.jpg`;
   document.body.appendChild(link);
   link.click();
+  trackEvent('export_schedule', { format: 'jpg' });
   document.body.removeChild(link);
 }
 
@@ -323,6 +326,7 @@ export function downloadICS(filename: string, icsContent: string) {
   link.download = `${filename}.ics`;
   document.body.appendChild(link);
   link.click();
+  trackEvent('export_schedule', { format: 'ics' });
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
@@ -412,6 +416,7 @@ export async function createElementScreenshot(
   link.download = `${filename}.jpg`;
   document.body.appendChild(link);
   link.click();
+  trackEvent('export_schedule', { format: 'jpg' });
   document.body.removeChild(link);
 }
 

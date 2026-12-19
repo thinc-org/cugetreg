@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { trackEvent } from '$lib/analytics';
   import { api } from '$lib/api';
   import { tryCatch } from '$lib/async-handler';
   import { useSession } from '$lib/auth-client';
@@ -581,6 +582,18 @@
   }
 
   function onSearchFilter() {
+    const activeFilters = [
+      selectedGenEds.length > 0 && 'gen_ed',
+      selectedFaculties.length > 0 && 'faculty',
+      selectedDays.length > 0 && 'day',
+      selectedEval.length > 0 && 'assessment',
+      Boolean(credit) && 'credit',
+      Boolean(startTime || endTime) && 'time',
+      fitSchedule && 'fit_schedule',
+      noConditions && 'no_prerequisites',
+      favoriteOnly && 'favorite',
+    ].filter((filter): filter is string => typeof filter === 'string');
+    trackEvent('apply_filter', { filters: activeFilters.join(',') });
     if (openPanel === 'filter_only') openPanel = null;
     if (activeModal === 'filter') activeModal = null;
   }

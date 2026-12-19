@@ -12,7 +12,7 @@
       "outputs": ["dist/**"]
     },
     "build": {
-      "env": ["DATABASE_URL", "PUBLIC_API_URL"],
+      "env": ["DATABASE_URL", "PUBLIC_API_URL", "PUBLIC_GA_ID"],
       "dependsOn": ["^build", "codegen", "prepack"],
       "outputs": ["dist/**", "storybook-static/**"]
     },
@@ -21,7 +21,7 @@
     },
     "dev": {
       "dependsOn": ["prepack"],
-      "env": ["DATABASE_URL", "PUBLIC_API_URL"],
+      "env": ["DATABASE_URL", "PUBLIC_API_URL", "PUBLIC_GA_ID"],
       "persistent": true,
       "cache": false
     },

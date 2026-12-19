@@ -9,6 +9,7 @@
     handleGoogleLogout,
     useSession,
   } from '$lib/auth-client';
+  import Analytics from '$lib/components/analytics.svelte';
   import LoadingScreen from '$lib/components/loading-screen.svelte';
   import Onboarding from '$lib/components/onboarding.svelte';
   import { GOOGLE_FORM_URL } from '$lib/constants';
@@ -185,6 +186,7 @@
   }
 </script>
 
+<Analytics />
 <Modal
   exitOnEsc
   exitOnBackgroundClick

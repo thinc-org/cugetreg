@@ -10,11 +10,16 @@
     useSession,
   } from '$lib/auth-client';
   import Analytics from '$lib/components/analytics.svelte';
+  import CookiePreferences from '$lib/components/cookie-preferences.svelte';
   import LoadingScreen from '$lib/components/loading-screen.svelte';
   import Onboarding from '$lib/components/onboarding.svelte';
   import { GOOGLE_FORM_URL } from '$lib/constants';
   import { semesterLabelMapper, studyProgramMapper } from '$lib/mapper';
   import { initCartSelectionController } from '$lib/stores/cart-selection.svelte';
+  import {
+    loadCookiePreferences,
+    showCookiePreferences,
+  } from '$lib/stores/cookie-preferences';
   import { loginPopupState } from '$lib/stores/login-popup.svelte';
   import { searchState } from '$lib/stores/search.svelte';
   import {
@@ -59,10 +64,12 @@
       th: {
         nonChulaEmail: 'กรุณาเข้าสู่ระบบด้วยอีเมลจุฬาฯ',
         somethingWentWrong: 'เกิดข้อผิดพลาดบางอย่าง',
+        cookiePreferences: 'ตั้งค่าคุกกี้',
       },
       en: {
         nonChulaEmail: 'Please login with Chula email.',
         somethingWentWrong: 'Something went wrong.',
+        cookiePreferences: 'Cookie preferences',
       },
     }),
   );
@@ -167,8 +174,11 @@
   let showCreateScheduleModal = $state(false);
   const ONBOARDING_SEEN_KEY = 'cugetreg:onboarding-seen';
   let showOnboarding = $state(false);
+  let cookiePreferencesRequired = $state(false);
 
   onMount(() => {
+    cookiePreferencesRequired = !loadCookiePreferences();
+    $showCookiePreferences = cookiePreferencesRequired;
     try {
       showOnboarding = localStorage.getItem(ONBOARDING_SEEN_KEY) !== 'true';
     } catch {
@@ -187,6 +197,15 @@
 </script>
 
 <Analytics />
+{#if $showCookiePreferences && !appLoading}
+  <CookiePreferences
+    required={cookiePreferencesRequired}
+    onClose={() => {
+      cookiePreferencesRequired = false;
+      $showCookiePreferences = false;
+    }}
+  />
+{/if}
 <Modal
   exitOnEsc
   exitOnBackgroundClick
@@ -231,16 +250,18 @@
     reportURL={GOOGLE_FORM_URL}
   />
 
-  <Modal
-    exitOnEsc
-    exitOnBackgroundClick
-    centered
-    dim
-    class="h-dvh items-end sm:items-center"
-    bind:show={showOnboarding}
-  >
-    <Onboarding onCancel={dismissOnboarding} />
-  </Modal>
+  {#if !$showCookiePreferences}
+    <Modal
+      exitOnEsc
+      exitOnBackgroundClick
+      centered
+      dim
+      class="h-dvh items-end sm:items-center"
+      bind:show={showOnboarding}
+    >
+      <Onboarding onCancel={dismissOnboarding} />
+    </Modal>
+  {/if}
 
   <Modal
     exitOnEsc
@@ -276,3 +297,11 @@
     <ReportProblem href={GOOGLE_FORM_URL} />
   {/if}
 </div>
+
+<button
+  type="button"
+  class="bg-surface text-on-surface-var focus-visible:outline-primary fixed bottom-2 left-2 z-10 rounded-full px-3 py-1 text-xs shadow-sm hover:cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+  onclick={() => ($showCookiePreferences = true)}
+>
+  {t('cookiePreferences')}
+</button>

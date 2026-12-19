@@ -4,6 +4,7 @@
   import { useSession } from '$lib/auth-client';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import ExamsList from '$lib/components/exams-list.svelte';
+  import Footer from '$lib/components/footer.svelte';
   import MyActivities from '$lib/components/my-activities.svelte';
   import SelectedCourse from '$lib/components/selected-course.svelte';
   import TimetableActivityBlock from '$lib/components/timetable-activity-block.svelte';
@@ -59,7 +60,6 @@
     CreateTimetable,
     type TimetableMetaData,
   } from '@cugetreg/ui/organisms/create-timetable';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
   import { RenameSchedule } from '@cugetreg/ui/organisms/rename-schedule';
   import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
   import {

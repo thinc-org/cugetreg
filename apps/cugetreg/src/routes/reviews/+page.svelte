@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { api } from '$lib/api';
+  import Footer from '$lib/components/footer.svelte';
   import { getSemesterLabel } from '$lib/semesterOptions';
 
   import {
@@ -24,7 +25,6 @@
   import { Comment } from '@cugetreg/ui/molecules/comment';
   import { ConfirmDeleteReview } from '@cugetreg/ui/molecules/confirm-delete-review';
   import * as Select from '@cugetreg/ui/molecules/select';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
   import type { GenEdType } from '@cugetreg/utils/types';
   import {
     type ReviewSchema,

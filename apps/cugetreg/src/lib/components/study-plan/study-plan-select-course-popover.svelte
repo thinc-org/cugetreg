@@ -1,7 +1,10 @@
 <script lang="ts">
   import { api } from '$lib/api';
   import { infiniteScroll } from '$lib/home/infinite-scroll';
-  import { ALLOWED_ACADEMIC_YEAR, getSemesterLabel } from '$lib/semesterOptions';
+  import {
+    ALLOWED_ACADEMIC_YEAR,
+    getSemesterLabel,
+  } from '$lib/semesterOptions';
 
   import { Loader2, Plus, Search, TriangleAlert, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';

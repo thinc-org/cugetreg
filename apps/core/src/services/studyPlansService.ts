@@ -102,7 +102,9 @@ async function assertCreditTargetWithinBudget(
     tx.customCreditTarget.findMany({ where: { planId } }),
   ]);
   const totalCategory = categories.find((c) => c.isTotal);
-  if (!totalCategory) return;
+  if (!totalCategory) {
+    return;
+  }
 
   const otherSubSum = targets
     .filter(
@@ -116,8 +118,7 @@ async function assertCreditTargetWithinBudget(
     }
   } else {
     const totalTarget =
-      targets.find((t) => t.categoryId === totalCategory.id)?.targetCredit ??
-      0;
+      targets.find((t) => t.categoryId === totalCategory.id)?.targetCredit ?? 0;
     if (otherSubSum + newTargetCredit > totalTarget) {
       throw new Error("EXCEEDS_TOTAL_CREDIT");
     }
@@ -799,7 +800,10 @@ export const studyPlansService = {
       await prisma.studyPlan.findUnique({
         where: { id: planId },
         include: {
-          items: { orderBy: { itemOrder: "asc" }, include: { courseInfo: true } },
+          items: {
+            orderBy: { itemOrder: "asc" },
+            include: { courseInfo: true },
+          },
         },
       }),
       userId,
@@ -889,7 +893,14 @@ export const studyPlansService = {
     );
 
     return {
-      terms: terms.map(({ gradedCredit, gradedPoints, isComplete, ...t }) => t),
+      terms: terms.map(
+        ({
+          gradedCredit: _gradedCredit,
+          gradedPoints: _gradedPoints,
+          isComplete: _isComplete,
+          ...t
+        }) => t,
+      ),
       totalCredit: totalCredit.toFixed(1),
       totalGradedCredit: totalGradedCredit.toFixed(1),
       gpax:

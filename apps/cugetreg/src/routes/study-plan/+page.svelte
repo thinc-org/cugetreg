@@ -237,7 +237,8 @@
   // Same rule set for every study program — ตรีภาค (T) only differs in that its
   // "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
   function semesterLabel(semester: Semester, studyProgram?: StudyProgram) {
-    if (semester === 'SUMMER' && studyProgram === 'T') return t('semesterThird');
+    if (semester === 'SUMMER' && studyProgram === 'T')
+      return t('semesterThird');
     if (semester === 'FIRST') return t('semesterFirst');
     if (semester === 'SECOND') return t('semesterSecond');
     return t('semesterSummer');
@@ -1233,7 +1234,13 @@
     </AppSidebar>
   </div>
 
-  <Modal exitOnEsc exitOnBackgroundClick centered dim bind:show={showRemoveTermModal}>
+  <Modal
+    exitOnEsc
+    exitOnBackgroundClick
+    centered
+    dim
+    bind:show={showRemoveTermModal}
+  >
     <ConfirmDeleteSchedule
       scheduleName={lastExtraSlot
         ? t('yearLabel', {
@@ -1561,7 +1568,9 @@
                     >{item.target}</span
                   >
                 {/if}
-                <div class="flex size-[18px] shrink-0 items-center justify-center">
+                <div
+                  class="flex size-[18px] shrink-0 items-center justify-center"
+                >
                   {#if canEditCategories && !item.isTotal}
                     <button
                       type="button"

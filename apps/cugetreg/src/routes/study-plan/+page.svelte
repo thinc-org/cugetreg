@@ -12,12 +12,15 @@
   import {
     BookMarked,
     Calculator,
+    Check,
     ChevronDown,
     Download,
     Loader2,
     Menu,
     Minus,
+    Pencil,
     Plus,
+    Trash2,
     TriangleAlert,
   } from '@lucide/svelte';
   import { cubicOut } from 'svelte/easing';
@@ -76,6 +79,7 @@
         semesterFirst: 'เทอม 1',
         semesterSecond: 'เทอม 2',
         semesterSummer: 'ภาคฤดูร้อน',
+        semesterThird: 'เทอม 3',
         createPlanHeading: 'วางแผนการเรียนในแบบของคุณ',
         createPlanDescription:
           'จัดตารางวิชาที่อยากเรียนล่วงหน้าตลอดหลักสูตร ติดตามหน่วยกิต และคำนวณเกรดเพื่อวางแผนสู่เป้าหมายของคุณ',
@@ -106,7 +110,7 @@
         deleteFavoriteTitle: 'ลบวิชาที่ถูกใจ',
         deleteCategoryTitle: 'ลบหมวดหน่วยกิต',
         newCategoryPlaceholder: 'ชื่อหมวดใหม่',
-        addCategory: '+ เพิ่มหมวด',
+        addCategory: 'เพิ่มหน่วยกิต',
         confirm: 'ยืนยัน',
         edit: 'แก้ไข',
         loading: 'กำลังโหลด...',
@@ -126,8 +130,11 @@
         errSaveCredits:
           'ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errAddCategory: 'ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
+        warnCreditExceedsTotal: 'หน่วยกิตหมวดย่อยรวมเกินหน่วยกิตรวม',
         errDeleteCategory: 'ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errCreatePlan: 'ไม่สามารถสร้างแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
+        errDuplicatePlan: 'ไม่สามารถทำสำเนาแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
+        errPinPlan: 'ไม่สามารถตั้งเป็นตารางหลักได้ กรุณาลองใหม่อีกครั้ง',
       },
       en: {
         menu: 'Menu',
@@ -150,6 +157,7 @@
         semesterFirst: 'Semester 1',
         semesterSecond: 'Semester 2',
         semesterSummer: 'Summer',
+        semesterThird: 'Semester 3',
         createPlanHeading: 'Plan your own study path',
         createPlanDescription:
           'Schedule the courses you want to take throughout your curriculum, track your credit progress, and calculate your grades toward your study goals.',
@@ -180,7 +188,7 @@
         deleteFavoriteTitle: 'Delete favorite course',
         deleteCategoryTitle: 'Delete credit category',
         newCategoryPlaceholder: 'New category name',
-        addCategory: '+ Add category',
+        addCategory: 'Add credit',
         confirm: 'Confirm',
         edit: 'Edit',
         loading: 'Loading...',
@@ -199,9 +207,12 @@
         errUnfavorite: 'Could not remove from favorites. Please try again.',
         errSaveCredits: 'Could not save credit targets. Please try again.',
         errAddCategory: 'Could not add credit category. Please try again.',
+        warnCreditExceedsTotal: 'Sub-categories exceed total credits',
         errDeleteCategory:
           'Could not delete credit category. Please try again.',
         errCreatePlan: 'Could not create the plan. Please try again.',
+        errDuplicatePlan: 'Could not duplicate the plan. Please try again.',
+        errPinPlan: 'Could not set as the main plan. Please try again.',
       },
     }),
   );
@@ -223,11 +234,14 @@
 
   // --- real study plans -------------------------------------------------------
   const STUDY_PROGRAMS: StudyProgram[] = ['T', 'I', 'S'];
-  const SEMESTER_LABEL: Record<Semester, () => string> = {
-    FIRST: () => t('semesterFirst'),
-    SECOND: () => t('semesterSecond'),
-    SUMMER: () => t('semesterSummer'),
-  };
+  // Same rule set for every study program — ตรีภาค (T) only differs in that its
+  // "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
+  function semesterLabel(semester: Semester, studyProgram?: StudyProgram) {
+    if (semester === 'SUMMER' && studyProgram === 'T') return t('semesterThird');
+    if (semester === 'FIRST') return t('semesterFirst');
+    if (semester === 'SECOND') return t('semesterSecond');
+    return t('semesterSummer');
+  }
   const TERMS: Semester[] = ['FIRST', 'SECOND', 'SUMMER'];
   // 10 colours so plans with many categories don't wrap back around and
   // reuse the same colour for unrelated categories.
@@ -285,12 +299,14 @@
   }
 
   // How many years the plan's base structure spans before any "เพิ่มเทอม" extra
-  // terms. A custom (no-curriculum) plan defaults to 4; a curriculum-based
-  // plan isn't always exactly 4 years, so it's read off the curriculum's own
-  // copy-in instead: credit-target rows and curriculum-required items (those
-  // with a requirementId) are both fixed at plan creation and never grow —
-  // unlike student-added items, which must NOT count here, or adding a course
-  // to an extra year would silently widen "base" and swallow that extra year.
+  // terms. Always at least 4 — terms can only be added/removed from year 5
+  // onward, even for a curriculum shorter than 4 years. A curriculum-based
+  // plan past 4 years isn't always exactly 4, so it's read off the
+  // curriculum's own copy-in instead: credit-target rows and curriculum-
+  // required items (those with a requirementId) are both fixed at plan
+  // creation and never grow — unlike student-added items, which must NOT
+  // count here, or adding a course to an extra year would silently widen
+  // "base" and swallow that extra year.
   const baseYears = $derived.by(() => {
     if (!data.detail?.plan.curriculumId) return 4;
     const years = [
@@ -301,7 +317,7 @@
         .map((t) => t.yearOfStudy)
         .filter((y): y is number => y !== null),
     ];
-    return years.length > 0 ? Math.max(...years) : 4;
+    return Math.max(4, ...years);
   });
 
   // Always render the full base-year grid so empty terms still show their
@@ -309,7 +325,9 @@
   // baseYears only reveal one term at a time, in FIRST → SECOND → SUMMER
   // order, as extraTerms grows (addTerm increments it by exactly one each
   // call) — unlike the base years, summer here is NOT free; it only shows up
-  // once actually added, same as any other extra term.
+  // once actually added, same as any other extra term. Same rule set for
+  // every study program — ตรีภาค (T) only differs in that its "SUMMER" slot
+  // is labelled "เทอม 3" instead of "ภาคฤดูร้อน" (see SEMESTER_LABEL).
   const extraTerms = $derived(data.detail?.plan.extraTerms ?? 0);
   const extraYearCount = $derived(Math.ceil(extraTerms / 3));
   // Maps an extraTerms count to the (year, semester) slot it revealed last —
@@ -369,7 +387,7 @@
             });
           return {
             semester,
-            TermName: SEMESTER_LABEL[semester](),
+            TermName: semesterLabel(semester, data.detail?.plan.studyProgram),
             hasItems: termItems.length > 0,
             categoryBadges,
             totalCredits: termItems.reduce(
@@ -412,11 +430,19 @@
     }
   }
 
+  let showRemoveTermModal = $state(false);
+
+  function requestRemoveTerm() {
+    if (!lastExtraSlot) return;
+    showRemoveTermModal = true;
+  }
+
   // Only ever removes the current last extra term (lastExtraSlot) — the backend
   // enforces the same slot math, this just lets the UI show a clearer message
   // when that term still has courses in it.
   async function removeTerm() {
     const planId = data.detail?.plan.id;
+    showRemoveTermModal = false;
     if (!planId || changingTermCount || !lastExtraSlot) return;
     changingTermCount = true;
     try {
@@ -458,6 +484,40 @@
       showError(t('errRenamePlan'));
     } finally {
       renamingPlan = false;
+    }
+  }
+
+  let duplicatingPlan = $state(false);
+
+  async function duplicatePlan() {
+    const plan = data.detail?.plan;
+    if (!plan || duplicatingPlan) return;
+    duplicatingPlan = true;
+    try {
+      const res = await api.post(`/study-plans/${plan.id}/duplicate`, {
+        name: `Copy of ${plan.name}`.slice(0, 30),
+      });
+      await goto(`?planId=${res.data.data.id}`, { invalidateAll: true });
+    } catch {
+      showError(t('errDuplicatePlan'));
+    } finally {
+      duplicatingPlan = false;
+    }
+  }
+
+  let pinningPlan = $state(false);
+
+  async function pinPlan() {
+    const planId = data.detail?.plan.id;
+    if (!planId || pinningPlan) return;
+    pinningPlan = true;
+    try {
+      await api.patch(`/study-plans/${planId}/pin`);
+      await invalidateAll();
+    } catch {
+      showError(t('errPinPlan'));
+    } finally {
+      pinningPlan = false;
     }
   }
 
@@ -846,6 +906,25 @@
     editingCredits = true;
   }
 
+  // The total category caps what every other category's targets can sum to —
+  // checked live against the drafts (plus the not-yet-created category row,
+  // if any) so the warning below shows before the student even hits confirm.
+  const draftTotalTarget = $derived.by(() => {
+    const total = creditProgress.find((c) => c.isTotal);
+    return total ? (creditDraft[total.id] ?? total.target) : 0;
+  });
+  const draftSubCreditSum = $derived.by(() => {
+    const subSum = creditProgress
+      .filter((c) => !c.isTotal)
+      .reduce((sum, c) => sum + (creditDraft[c.id] ?? c.target), 0);
+    return subSum + (newCategoryName.trim() ? newCategoryCredit : 0);
+  });
+  const creditBudgetExceeded = $derived(
+    editingCredits &&
+      creditProgress.some((c) => c.isTotal) &&
+      draftSubCreditSum > draftTotalTarget,
+  );
+
   async function saveCredits() {
     const planId = data.detail?.plan.id;
     if (!planId || savingCredits) return;
@@ -1063,6 +1142,8 @@
                   onAddSchedule={openCreate}
                   onRename={() => (showRenamePlanModal = true)}
                   onDelete={() => (showDeletePlanModal = true)}
+                  onDuplicate={duplicatePlan}
+                  onPin={pinPlan}
                   addScheduleLabel={t('addPlan')}
                   deleteLabel={t('deletePlan')}
                 />
@@ -1102,7 +1183,9 @@
                       categoryBadges={term.categoryBadges}
                       totalCredits={term.totalCredits}
                       courses={term.courses}
-                      open={term.hasItems || term.semester !== 'SUMMER'}
+                      open={term.hasItems ||
+                        term.semester !== 'SUMMER' ||
+                        data.detail.plan.studyProgram === 'T'}
                       studyProgram={data.detail.plan.studyProgram}
                       semester={term.semester}
                       preferredFacultyCode={data.user.faculty ?? undefined}
@@ -1137,7 +1220,7 @@
                   type="button"
                   disabled={changingTermCount}
                   class="border-error-container bg-error-container/20 text-on-error-container flex flex-1 items-center justify-between rounded-[12px] border px-8 py-5 text-[18px] font-bold disabled:opacity-50"
-                  onclick={removeTerm}
+                  onclick={requestRemoveTerm}
                 >
                   {t('removeLastTerm')}
                   <Minus size={24} strokeWidth={3} />
@@ -1149,6 +1232,24 @@
       </div>
     </AppSidebar>
   </div>
+
+  <Modal exitOnEsc exitOnBackgroundClick centered dim bind:show={showRemoveTermModal}>
+    <ConfirmDeleteSchedule
+      scheduleName={lastExtraSlot
+        ? t('yearLabel', {
+            year: lastExtraSlot.year,
+            academicYear: academicYearForYear(lastExtraSlot.year),
+          }) +
+          ' ' +
+          semesterLabel(lastExtraSlot.semester, data.detail?.plan.studyProgram)
+        : ''}
+      title={t('removeLastTerm')}
+      question={t('deleteGenericQuestion')}
+      confirmLabel={t('deleteGenericConfirm')}
+      onCancel={() => (showRemoveTermModal = false)}
+      onConfirm={removeTerm}
+    />
+  </Modal>
 
   {#if creating && data.plans.length > 0}
     <div
@@ -1254,6 +1355,7 @@
         bind:value={newName}
         maxlength={30}
         placeholder={t('planNamePlaceholder')}
+        class="placeholder:text-neutral-300!"
       />
       <span class="self-end text-xs text-neutral-400">
         {newName.length}/30
@@ -1459,16 +1561,19 @@
                     >{item.target}</span
                   >
                 {/if}
-                {#if canEditCategories && !item.isTotal}
-                  <button
-                    type="button"
-                    class="text-error text-xs hover:underline"
-                    onclick={() =>
-                      requestDeleteCategory(item.categoryId, item.label)}
-                  >
-                    {t('delete')}
-                  </button>
-                {/if}
+                <div class="flex size-[18px] shrink-0 items-center justify-center">
+                  {#if canEditCategories && !item.isTotal}
+                    <button
+                      type="button"
+                      aria-label={t('delete')}
+                      class="text-error hover:opacity-70"
+                      onclick={() =>
+                        requestDeleteCategory(item.categoryId, item.label)}
+                    >
+                      <Trash2 size={18} strokeWidth={2} />
+                    </button>
+                  {/if}
+                </div>
               </div>
             {:else}
               <StudyPlanCreditProgress
@@ -1493,44 +1598,56 @@
                 bind:value={newCategoryCredit}
                 class="w-20 rounded border border-neutral-300 px-2 py-1 text-right text-sm"
               />
-              <button
-                type="button"
-                disabled={!newCategoryName.trim() || addingCategory}
-                class="text-primary text-xs hover:underline disabled:opacity-50"
-                onclick={addCategory}
-              >
-                {t('addCategory')}
-              </button>
+              <div class="size-[18px] shrink-0"></div>
             </div>
+          {/if}
+
+          {#if creditBudgetExceeded}
+            <p class="text-error text-xs">{t('warnCreditExceedsTotal')}</p>
           {/if}
         </div>
 
         <div class="flex gap-7">
-          <Button
-            class="bg-primary text-on-primary hover:ring-primary h-12 flex-[2]"
-            onclick={() =>
-              data.detail &&
-              goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
-          >
-            {t('calculateGrade')}
-          </Button>
           {#if editingCredits}
+            {#if canEditCategories}
+              <Button
+                variant="outlined"
+                color="neutral"
+                class="hover:bg-primary hover:text-on-primary text-primary ring-primary h-12 flex-[2]"
+                disabled={!newCategoryName.trim() ||
+                  addingCategory ||
+                  creditBudgetExceeded}
+                onclick={addCategory}
+              >
+                {t('addCategory')}
+              </Button>
+            {/if}
             <Button
-              class="bg-primary text-on-primary hover:ring-primary h-12 flex-1"
-              disabled={savingCredits}
+              class="bg-primary text-on-primary hover:ring-primary h-12 flex-1 gap-1.5"
+              disabled={savingCredits || creditBudgetExceeded}
               onclick={saveCredits}
             >
               {t('confirm')}
+              <Check size={16} strokeWidth={2.5} />
             </Button>
           {:else}
             <Button
+              class="bg-primary text-on-primary hover:ring-primary h-12 flex-[2]"
+              onclick={() =>
+                data.detail &&
+                goto(`/study-plan/grades?planId=${data.detail.plan.id}`)}
+            >
+              {t('calculateGrade')}
+            </Button>
+            <Button
               variant="outlined"
               color="neutral"
-              class="hover:bg-primary hover:text-on-primary text-primary ring-primary h-12 flex-1"
+              class="hover:bg-primary hover:text-on-primary text-primary ring-primary h-12 flex-1 gap-1.5"
               disabled={creditProgress.length === 0}
               onclick={openEditCredits}
             >
               {t('edit')}
+              <Pencil size={16} strokeWidth={2.5} />
             </Button>
           {/if}
         </div>
@@ -1587,6 +1704,7 @@
               genEdType: f.genEdType === 'NO' ? undefined : f.genEdType,
             }))}
             termOptions={favoriteTermOptions}
+            studyProgram={data.detail?.plan.studyProgram}
             onAddCourse={addFavoriteToTerm}
             onRemoveCourse={requestRemoveFavorite}
           />

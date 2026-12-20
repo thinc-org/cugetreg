@@ -1,5 +1,6 @@
 import { prisma } from "@/db/clients.js";
 import { Prisma } from "@/generated/prisma/client.js";
+import type { Semester } from "@/generated/prisma/client.js";
 import { ReviewStatus, VoteType } from "@/generated/prisma/enums.js";
 import { getCourseList } from "@/generated/prisma/sql.js";
 import {
@@ -570,23 +571,42 @@ async function getCourseOfferingHistory(courseNo: string) {
   }
 
   // Thai academic years in this schema are Buddhist Era (e.g. 2567), not Gregorian.
+  // The last 3 *completed* academic years — not including the current, possibly
+  // still-in-progress one.
   const currentAcademicYear = new Date().getFullYear() + 543;
+  const lookbackYears = [1, 2, 3].map((n) => currentAcademicYear - n);
+  const ALL_SEMESTERS: Semester[] = ["FIRST", "SECOND", "SUMMER"];
 
   const offerings = await prisma.course.groupBy({
-    by: ["semester"],
-    where: { courseNo, academicYear: { gte: currentAcademicYear - 3 } },
+    by: ["semester", "academicYear"],
+    where: { courseNo, academicYear: { in: lookbackYears } },
     _count: { _all: true },
   });
 
-  const bySemester = offerings.map((o) => ({
-    semester: o.semester,
-    count: o._count._all,
+  const bySemester = ALL_SEMESTERS.map((semester) => ({
+    semester,
+    count: offerings
+      .filter((o) => o.semester === semester)
+      .reduce((sum, o) => sum + o._count._all, 0),
   }));
-  const distinctSemestersOffered = bySemester.filter((o) => o.count > 0).length;
+
+  // "Regular" means offered in the exact same semester every one of the last
+  // 3 academic years — being offered just once within that window no longer
+  // counts, since that's not actually a regular pattern.
+  const consistent = ALL_SEMESTERS.some((semester) =>
+    lookbackYears.every((year) =>
+      offerings.some(
+        (o) =>
+          o.semester === semester &&
+          o.academicYear === year &&
+          o._count._all > 0,
+      ),
+    ),
+  );
 
   return {
     courseNo,
-    consistent: distinctSemestersOffered <= 1,
+    consistent,
     bySemester,
   };
 }

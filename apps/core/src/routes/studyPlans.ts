@@ -7,6 +7,7 @@ import {
   createStudyPlanRoute,
   deletePlanCategoryRoute,
   deleteStudyPlanRoute,
+  duplicateStudyPlanRoute,
   getStudyPlanDetailRoute,
   getStudyPlanGradesRoute,
   listCartCandidatesRoute,
@@ -117,6 +118,31 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
     }
   })
 
+  // 4.4c Duplicate
+  .openapi(duplicateStudyPlanRoute, async (c) => {
+    try {
+      const userId = c.get("user").id;
+      const { planId } = c.req.valid("param");
+      const body = c.req.valid("json");
+      const plan = await studyPlansService.duplicateStudyPlan(
+        userId,
+        planId,
+        body,
+      );
+      return c.json({ data: plan }, 201);
+    } catch (err) {
+      if (err instanceof Error) {
+        if (err.message === "PLAN_NOT_FOUND") {
+          return c.json({ error: "PLAN_NOT_FOUND" }, 404);
+        }
+        if (err.message === "NOT_PLAN_OWNER") {
+          return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+      }
+      return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+    }
+  })
+
   // 4.5 Set as main plan
   .openapi(pinStudyPlanRoute, async (c) => {
     try {
@@ -203,6 +229,12 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
+        }
+        if (
+          err.message === "EXCEEDS_TOTAL_CREDIT" ||
+          err.message === "TOTAL_BELOW_SUBCATEGORY_SUM"
+        ) {
+          return c.json({ error: err.message }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
@@ -403,8 +435,11 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         if (err.message === "NOT_PLAN_OWNER") {
           return c.json({ error: "NOT_PLAN_OWNER" }, 403);
         }
-        if (err.message === "PLAN_HAS_FIXED_CATEGORIES") {
-          return c.json({ error: "PLAN_HAS_FIXED_CATEGORIES" }, 409);
+        if (
+          err.message === "PLAN_HAS_FIXED_CATEGORIES" ||
+          err.message === "EXCEEDS_TOTAL_CREDIT"
+        ) {
+          return c.json({ error: err.message }, 409);
         }
       }
       return c.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
@@ -437,7 +472,8 @@ const studyPlans = new OpenAPIHono<{ Variables: Variables }>()
         }
         if (
           err.message === "PLAN_HAS_FIXED_CATEGORIES" ||
-          err.message === "CATEGORY_IS_TOTAL"
+          err.message === "CATEGORY_IS_TOTAL" ||
+          err.message === "EXCEEDS_TOTAL_CREDIT"
         ) {
           return c.json({ error: err.message }, 409);
         }

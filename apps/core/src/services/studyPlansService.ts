@@ -9,6 +9,7 @@ import type {
   AddPlanItemsFromCartBodySchema,
   CreatePlanCategoryBodySchema,
   CreateStudyPlanBodySchema,
+  DuplicateStudyPlanBodySchema,
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
   UpdatePlanCategoryBodySchema,
@@ -82,6 +83,45 @@ async function assertPlanOwner(
     await tx.studyPlan.findUnique({ where: { id: planId } }),
     userId,
   );
+}
+
+// Every custom plan's "หน่วยกิตรวม" category caps what every other category's targets
+// can sum to — retargeting a sub-category can never push that sum past it, and
+// retargeting the total itself can never drop below what the subs already add up to.
+// categoryId is the row being changed (or "" for a not-yet-created category), excluded
+// from the existing-sum side of the comparison so it isn't counted twice.
+async function assertCreditTargetWithinBudget(
+  tx: Prisma.TransactionClient,
+  planId: string,
+  categoryId: string,
+  isTotal: boolean,
+  newTargetCredit: number,
+) {
+  const [categories, targets] = await Promise.all([
+    tx.planCategory.findMany({ where: { planId } }),
+    tx.customCreditTarget.findMany({ where: { planId } }),
+  ]);
+  const totalCategory = categories.find((c) => c.isTotal);
+  if (!totalCategory) return;
+
+  const otherSubSum = targets
+    .filter(
+      (t) => t.categoryId !== totalCategory.id && t.categoryId !== categoryId,
+    )
+    .reduce((sum, t) => sum + t.targetCredit, 0);
+
+  if (isTotal) {
+    if (newTargetCredit < otherSubSum) {
+      throw new Error("TOTAL_BELOW_SUBCATEGORY_SUM");
+    }
+  } else {
+    const totalTarget =
+      targets.find((t) => t.categoryId === totalCategory.id)?.targetCredit ??
+      0;
+    if (otherSubSum + newTargetCredit > totalTarget) {
+      throw new Error("EXCEEDS_TOTAL_CREDIT");
+    }
+  }
 }
 
 export const studyPlansService = {
@@ -329,7 +369,8 @@ export const studyPlansService = {
       // (credit-target rows and curriculum-required items, i.e. a
       // requirementId) — both fixed at plan creation and never grow. Student-
       // added items must NOT count here, or adding a course to an extra year
-      // would silently widen "base" and swallow that extra year.
+      // would silently widen "base" and swallow that extra year. Always at
+      // least 4 — terms can only be added/removed from year 5 onward.
       let baseYears = 4;
       if (plan.curriculumId) {
         const [items, targets] = await Promise.all([
@@ -348,14 +389,14 @@ export const studyPlansService = {
             .map((t) => t.yearOfStudy)
             .filter((y): y is number => y !== null),
         ];
-        if (years.length > 0) {
-          baseYears = Math.max(...years);
-        }
+        baseYears = Math.max(4, ...years);
       }
 
       // Extra terms are revealed one at a time in FIRST → SECOND → SUMMER
       // order per extra year — summer isn't free here like it is for the
-      // base years, so it only exists once explicitly added.
+      // base years, so it only exists once explicitly added. Same rule set
+      // for every study program — ตรีภาค (T) only differs in how this
+      // "SUMMER" slot is labelled on the frontend ("เทอม 3" vs "ภาคฤดูร้อน").
       const extraYearIndex = Math.ceil(plan.extraTerms / 3);
       const yearOfStudy = baseYears + extraYearIndex;
       const positionInYear = plan.extraTerms - 3 * (extraYearIndex - 1);
@@ -378,6 +419,82 @@ export const studyPlansService = {
         data: { extraTerms: { decrement: 1 } },
       });
       return toStudyPlanResponse(updated);
+    });
+  },
+
+  // Clones the plan's categories, credit targets, and items (grades included) under a
+  // new name — mirrors Cart's duplicateCart. The copy is never the user's main plan.
+  duplicateStudyPlan: async (
+    userId: string,
+    planId: string,
+    data: DuplicateStudyPlanBodySchema,
+  ) => {
+    return prisma.$transaction(async (tx) => {
+      const plan = await assertPlanOwner(tx, userId, planId);
+      const [categories, creditTargets, items] = await Promise.all([
+        tx.planCategory.findMany({ where: { planId } }),
+        tx.customCreditTarget.findMany({ where: { planId } }),
+        tx.studyPlanItem.findMany({ where: { planId } }),
+      ]);
+
+      const newPlan = await tx.studyPlan.create({
+        data: {
+          userId,
+          name: data.name,
+          studyProgram: plan.studyProgram,
+          curriculumId: plan.curriculumId,
+          faculty: plan.faculty,
+          department: plan.department,
+          extraTerms: plan.extraTerms,
+        },
+      });
+
+      const categoryIdMap = new Map<string, string>();
+      for (const category of categories) {
+        const newCategory = await tx.planCategory.create({
+          data: {
+            planId: newPlan.id,
+            name: category.name,
+            curriculumCategoryId: category.curriculumCategoryId,
+            isTotal: category.isTotal,
+          },
+        });
+        categoryIdMap.set(category.id, newCategory.id);
+      }
+
+      for (const target of creditTargets) {
+        await tx.customCreditTarget.create({
+          data: {
+            planId: newPlan.id,
+            categoryId: categoryIdMap.get(target.categoryId)!,
+            yearOfStudy: target.yearOfStudy,
+            semester: target.semester,
+            targetCredit: target.targetCredit,
+          },
+        });
+      }
+
+      for (const item of items) {
+        await tx.studyPlanItem.create({
+          data: {
+            planId: newPlan.id,
+            courseNo: item.courseNo,
+            yearOfStudy: item.yearOfStudy,
+            semester: item.semester,
+            categoryId: item.categoryId
+              ? (categoryIdMap.get(item.categoryId) ?? null)
+              : null,
+            requirementId: item.requirementId,
+            itemOrder: item.itemOrder,
+            isGraded: item.isGraded,
+            expectedGrade: item.expectedGrade,
+            isWithdrawn: item.isWithdrawn,
+            nonGradeLetter: item.nonGradeLetter,
+          },
+        });
+      }
+
+      return toStudyPlanResponse(newPlan);
     });
   },
 
@@ -410,6 +527,16 @@ export const studyPlansService = {
       if (!target || target.planId !== planId) {
         throw new Error("CREDIT_TARGET_NOT_FOUND");
       }
+      const category = await tx.planCategory.findUniqueOrThrow({
+        where: { id: target.categoryId },
+      });
+      await assertCreditTargetWithinBudget(
+        tx,
+        planId,
+        target.categoryId,
+        category.isTotal,
+        data.targetCredit,
+      );
       return tx.customCreditTarget.update({
         where: { id: creditTargetId },
         data: { targetCredit: data.targetCredit },
@@ -671,7 +798,9 @@ export const studyPlansService = {
     const plan = assertOwned(
       await prisma.studyPlan.findUnique({
         where: { id: planId },
-        include: { items: { include: { courseInfo: true } } },
+        include: {
+          items: { orderBy: { itemOrder: "asc" }, include: { courseInfo: true } },
+        },
       }),
       userId,
     );
@@ -691,6 +820,12 @@ export const studyPlansService = {
         const termCredit = items.reduce(
           (sum, i) => sum + Number(i.courseInfo.credit),
           0,
+        );
+        // A term only has a GPA once every item in it has an outcome (graded,
+        // withdrawn, or S/U) — a term that's still partly blank shouldn't show
+        // a misleadingly partial average.
+        const isComplete = items.every(
+          (i) => i.isGraded || i.isWithdrawn || i.nonGradeLetter,
         );
         // W (withdrawal) is never GPA-weighted or counted as earned credit, even if
         // isGraded were somehow also set — isWithdrawn always wins.
@@ -721,10 +856,13 @@ export const studyPlansService = {
             nonGradeLetter: i.nonGradeLetter,
           })),
           termCredit: termCredit.toFixed(1),
+          isComplete,
           termGpa:
-            gradedCredit > 0
+            isComplete && gradedCredit > 0
               ? Number((gradedPoints / gradedCredit).toFixed(2))
               : null,
+          gradedCredit,
+          gradedPoints,
         };
       })
       .sort((a, b) => {
@@ -738,18 +876,20 @@ export const studyPlansService = {
       (sum, i) => sum + Number(i.courseInfo.credit),
       0,
     );
-    const gradedItems = plan.items.filter((i) => i.isGraded && !i.isWithdrawn);
-    const totalGradedCredit = gradedItems.reduce(
-      (sum, i) => sum + Number(i.courseInfo.credit),
+    // GPAX only draws from terms that are fully graded — an in-progress term
+    // shouldn't drag the cumulative average around as it's partially filled in.
+    const completeTerms = terms.filter((t) => t.isComplete);
+    const totalGradedCredit = completeTerms.reduce(
+      (sum, t) => sum + t.gradedCredit,
       0,
     );
-    const totalGradedPoints = gradedItems.reduce(
-      (sum, i) => sum + Number(i.courseInfo.credit) * Number(i.expectedGrade),
+    const totalGradedPoints = completeTerms.reduce(
+      (sum, t) => sum + t.gradedPoints,
       0,
     );
 
     return {
-      terms,
+      terms: terms.map(({ gradedCredit, gradedPoints, isComplete, ...t }) => t),
       totalCredit: totalCredit.toFixed(1),
       totalGradedCredit: totalGradedCredit.toFixed(1),
       gpax:
@@ -813,6 +953,13 @@ export const studyPlansService = {
       if (plan.curriculumId) {
         throw new Error("PLAN_HAS_FIXED_CATEGORIES");
       }
+      await assertCreditTargetWithinBudget(
+        tx,
+        planId,
+        "",
+        false,
+        data.targetCredit,
+      );
       const category = await tx.planCategory.create({
         data: { planId, name: data.name },
       });
@@ -855,6 +1002,13 @@ export const studyPlansService = {
         });
       }
       if (data.targetCredit !== undefined) {
+        await assertCreditTargetWithinBudget(
+          tx,
+          planId,
+          categoryId,
+          false,
+          data.targetCredit,
+        );
         await tx.customCreditTarget.updateMany({
           where: { planId, categoryId },
           data: { targetCredit: data.targetCredit },

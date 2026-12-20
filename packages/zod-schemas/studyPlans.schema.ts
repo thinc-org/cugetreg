@@ -46,6 +46,16 @@ export type CreateStudyPlanBodySchema = z.output<
   typeof CreateStudyPlanBodySchema
 >;
 
+export const DuplicateStudyPlanBodySchema = z
+  .object({
+    name: z.string().nonempty().max(30),
+  })
+  .strict();
+
+export type DuplicateStudyPlanBodySchema = z.output<
+  typeof DuplicateStudyPlanBodySchema
+>;
+
 export const CreatePlanCategoryBodySchema = z
   .object({
     name: z.string().nonempty(),
@@ -109,8 +119,8 @@ export const AddPlanItemBodySchema = z
       .regex(/^[0-9]+$/),
     yearOfStudy: z.number().int().min(1),
     semester: semester,
-    // Omitted when the student adds a course themselves without picking a category yet.
-    categoryId: z.string().optional(),
+    // null/omitted when the student adds a course themselves without picking a category yet.
+    categoryId: z.string().nullable().optional(),
   })
   .strict();
 
@@ -130,7 +140,7 @@ export const AddPlanItemsFromCartBodySchema = z
   .object({
     yearOfStudy: z.number().int().min(1),
     semester: semester,
-    categoryId: z.string().optional(),
+    categoryId: z.string().nullable().optional(),
     cartItemIds: z.array(z.string()).nonempty(),
   })
   .strict();

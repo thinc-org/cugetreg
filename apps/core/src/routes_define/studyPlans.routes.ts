@@ -6,6 +6,7 @@ import {
   CartCandidatesQuerySchema,
   CreatePlanCategoryBodySchema,
   CreateStudyPlanBodySchema,
+  DuplicateStudyPlanBodySchema,
   UpdateCustomCreditTargetBodySchema,
   UpdateGradesBodySchema,
   UpdatePlanCategoryBodySchema,
@@ -128,6 +129,34 @@ export const deleteStudyPlanRoute = createRoute({
   security: [{ Bearer: [] }],
 });
 
+// 4.4c Duplicate a study plan
+export const duplicateStudyPlanRoute = createRoute({
+  method: "post",
+  path: "/{planId}/duplicate",
+  summary:
+    "4.4c Duplicate a study plan, including its categories, credit targets, items and grades",
+  request: {
+    params: planIdParam,
+    body: {
+      content: {
+        "application/json": { schema: DuplicateStudyPlanBodySchema },
+      },
+    },
+  },
+  responses: {
+    201: {
+      content: {
+        "application/json": { schema: SingleStudyPlanResponseSchema },
+      },
+      description: "Duplicated",
+    },
+    403: errorRes("NOT_PLAN_OWNER"),
+    404: errorRes("PLAN_NOT_FOUND"),
+    500: InternalError,
+  },
+  security: [{ Bearer: [] }],
+});
+
 // 4.5 Set as main plan
 export const pinStudyPlanRoute = createRoute({
   method: "patch",
@@ -208,6 +237,7 @@ export const updateCustomCreditTargetRoute = createRoute({
     },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("CREDIT_TARGET_NOT_FOUND"),
+    409: errorRes("EXCEEDS_TOTAL_CREDIT / TOTAL_BELOW_SUBCATEGORY_SUM"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],
@@ -397,7 +427,7 @@ export const createPlanCategoryRoute = createRoute({
     },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("PLAN_NOT_FOUND"),
-    409: errorRes("PLAN_HAS_FIXED_CATEGORIES"),
+    409: errorRes("PLAN_HAS_FIXED_CATEGORIES / EXCEEDS_TOTAL_CREDIT"),
     500: InternalError,
   },
   security: [{ Bearer: [] }],
@@ -424,7 +454,9 @@ export const updatePlanCategoryRoute = createRoute({
     },
     403: errorRes("NOT_PLAN_OWNER"),
     404: errorRes("PLAN_NOT_FOUND / CATEGORY_NOT_FOUND"),
-    409: errorRes("PLAN_HAS_FIXED_CATEGORIES / CATEGORY_IS_TOTAL"),
+    409: errorRes(
+      "PLAN_HAS_FIXED_CATEGORIES / CATEGORY_IS_TOTAL / EXCEEDS_TOTAL_CREDIT",
+    ),
     500: InternalError,
   },
   security: [{ Bearer: [] }],

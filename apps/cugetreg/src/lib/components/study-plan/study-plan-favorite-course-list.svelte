@@ -6,7 +6,7 @@
   import { GenedChip } from '@cugetreg/ui/atoms/gened-chip';
   import { defineMessages, useTranslations } from '@cugetreg/ui/i18n';
   import { cn } from '@cugetreg/utils';
-  import type { Semester } from '@cugetreg/zod-schemas';
+  import type { Semester, StudyProgram } from '@cugetreg/zod-schemas';
 
   interface FavoriteCourse {
     id: string;
@@ -23,6 +23,7 @@
   interface StudyPlanFavoriteCourseListProps {
     courses: FavoriteCourse[];
     termOptions: TermOption[];
+    studyProgram?: StudyProgram;
     class?: string;
     onAddCourse?: (id: string, year: number, semester: Semester) => void;
     onRemoveCourse?: (id: string) => void;
@@ -31,6 +32,7 @@
   let {
     courses,
     termOptions,
+    studyProgram,
     class: className = '',
     onAddCourse,
     onRemoveCourse,
@@ -48,6 +50,7 @@
         semesterFirst: 'เทอม 1',
         semesterSecond: 'เทอม 2',
         semesterSummer: 'ภาคฤดูร้อน',
+        semesterThird: 'เทอม 3',
       },
       en: {
         addCourse: 'Add course',
@@ -59,15 +62,19 @@
         semesterFirst: 'Semester 1',
         semesterSecond: 'Semester 2',
         semesterSummer: 'Summer',
+        semesterThird: 'Semester 3',
       },
     }),
   );
 
-  const SEMESTER_LABEL: Record<Semester, () => string> = {
-    FIRST: () => t('semesterFirst'),
-    SECOND: () => t('semesterSecond'),
-    SUMMER: () => t('semesterSummer'),
-  };
+  // Same rule set for every study program — ตรีภาค (T) only differs in that
+  // its "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
+  function semesterLabel(semester: Semester) {
+    if (semester === 'SUMMER' && studyProgram === 'T') return t('semesterThird');
+    if (semester === 'FIRST') return t('semesterFirst');
+    if (semester === 'SECOND') return t('semesterSecond');
+    return t('semesterSummer');
+  }
 
   // No plan selected yet means there's no term to add into — disable the
   // trigger entirely rather than opening a popover with nothing to pick.
@@ -140,7 +147,7 @@
               class="rounded-lg border border-neutral-200 p-1"
             >
               {#each semesterOptionsForYear as s (s)}
-                <option value={s}>{SEMESTER_LABEL[s]()}</option>
+                <option value={s}>{semesterLabel(s)}</option>
               {/each}
             </select>
             <button

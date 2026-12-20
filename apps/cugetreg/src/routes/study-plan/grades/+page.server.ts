@@ -4,7 +4,10 @@ import { tryCatch } from '$lib/async-handler';
 
 import { error as SvelteError, redirect } from '@sveltejs/kit';
 
-import { StudyPlanGradesResponseSchema } from '@cugetreg/zod-schemas';
+import {
+  StudyPlanDetailResponseSchema,
+  StudyPlanGradesResponseSchema,
+} from '@cugetreg/zod-schemas';
 
 import type { PageServerLoad } from './$types';
 
@@ -18,15 +21,22 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
     throw redirect(302, '/study-plan');
   }
 
-  const [res, err] = await tryCatch(
-    fetch(`${API_BASE}/study-plans/${planId}/grades`),
-  );
+  const [[res, err], [planRes, planErr]] = await Promise.all([
+    tryCatch(fetch(`${API_BASE}/study-plans/${planId}/grades`)),
+    tryCatch(fetch(`${API_BASE}/study-plans/${planId}`)),
+  ]);
   if (err || !res?.ok) {
     throw SvelteError(500, 'Error fetching grades');
+  }
+  if (planErr || !planRes?.ok) {
+    throw SvelteError(500, 'Error fetching study plan');
   }
   const { data: grades } = StudyPlanGradesResponseSchema.parse(
     await res.json(),
   );
+  const {
+    data: { plan },
+  } = StudyPlanDetailResponseSchema.parse(await planRes.json());
 
-  return { planId, grades };
+  return { planId, grades, studyProgram: plan.studyProgram };
 };

@@ -236,7 +236,10 @@
   const STUDY_PROGRAMS: StudyProgram[] = ['T', 'I', 'S'];
   // Same rule set for every study program — ตรีภาค (T) only differs in that its
   // "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
-  function semesterLabel(semester: Semester, studyProgram?: StudyProgram) {
+  function semesterLabel(
+    semester: Semester,
+    studyProgram: StudyProgram | undefined,
+  ) {
     if (semester === 'SUMMER' && studyProgram === 'T')
       return t('semesterThird');
     if (semester === 'FIRST') return t('semesterFirst');

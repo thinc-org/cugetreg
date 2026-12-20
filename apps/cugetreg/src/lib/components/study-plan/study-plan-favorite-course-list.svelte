@@ -70,7 +70,8 @@
   // Same rule set for every study program — ตรีภาค (T) only differs in that
   // its "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
   function semesterLabel(semester: Semester) {
-    if (semester === 'SUMMER' && studyProgram === 'T') return t('semesterThird');
+    if (semester === 'SUMMER' && studyProgram === 'T')
+      return t('semesterThird');
     if (semester === 'FIRST') return t('semesterFirst');
     if (semester === 'SECOND') return t('semesterSecond');
     return t('semesterSummer');

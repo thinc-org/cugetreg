@@ -1,6 +1,6 @@
 import { prisma } from "@/db/clients.js";
-import { Prisma } from "@/generated/prisma/client.js";
 import type { Semester } from "@/generated/prisma/client.js";
+import { Prisma } from "@/generated/prisma/client.js";
 import { ReviewStatus, VoteType } from "@/generated/prisma/enums.js";
 import { getCourseList } from "@/generated/prisma/sql.js";
 import {

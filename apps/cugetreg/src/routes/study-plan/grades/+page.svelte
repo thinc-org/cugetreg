@@ -34,6 +34,7 @@
         semesterFirst: 'เทอม 1',
         semesterSecond: 'เทอม 2',
         semesterSummer: 'ภาคฤดูร้อน',
+        semesterThird: 'เทอม 3',
       },
       en: {
         calculateGrade: 'Calculate grade',
@@ -54,15 +55,21 @@
         semesterFirst: 'Semester 1',
         semesterSecond: 'Semester 2',
         semesterSummer: 'Summer',
+        semesterThird: 'Semester 3',
       },
     }),
   );
 
-  const SEMESTER_LABEL: Record<Semester, () => string> = {
-    FIRST: () => t('semesterFirst'),
-    SECOND: () => t('semesterSecond'),
-    SUMMER: () => t('semesterSummer'),
-  };
+  // Same rule set for every study program — ตรีภาค (T) only differs in that
+  // its "SUMMER" slot is labelled "เทอม 3" instead of "ภาคฤดูร้อน".
+  function semesterLabel(semester: Semester) {
+    if (semester === 'SUMMER' && data.studyProgram === 'T') {
+      return t('semesterThird');
+    }
+    if (semester === 'FIRST') return t('semesterFirst');
+    if (semester === 'SECOND') return t('semesterSecond');
+    return t('semesterSummer');
+  }
 
   // shortcut: scraped course data doesn't reliably say which courses are
   // LETTER- vs SU-graded, so every course gets the full set of choices
@@ -174,7 +181,7 @@
                 class="bg-primary-container flex items-center justify-between px-6 py-4"
               >
                 <h3 class="text-on-primary-container text-[20px] font-bold">
-                  {SEMESTER_LABEL[term.semester]()}
+                  {semesterLabel(term.semester)}
                 </h3>
                 <span class="bg-surface rounded-full px-4 py-1.5 text-[15px]">
                   {t('totalCredits', { credit: term.termCredit })}

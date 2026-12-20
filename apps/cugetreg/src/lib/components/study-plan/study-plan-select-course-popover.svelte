@@ -1,10 +1,7 @@
 <script lang="ts">
   import { api } from '$lib/api';
   import { infiniteScroll } from '$lib/home/infinite-scroll';
-  import {
-    ALLOWED_ACADEMIC_YEAR,
-    getSemesterShortLabel,
-  } from '$lib/semesterOptions';
+  import { ALLOWED_ACADEMIC_YEAR, getSemesterLabel } from '$lib/semesterOptions';
 
   import { Loader2, Plus, Search, TriangleAlert, X } from '@lucide/svelte';
   import { Popover } from 'bits-ui';
@@ -97,9 +94,12 @@
     const history = offeringHistory[courseNo];
     if (!history) return null;
     if (!history.consistent) return tr('irregularOffering');
+    // Full semester names ("ภาคต้น"/"ภาคปลาย"), not the bare "1"/"2" short
+    // labels used elsewhere — out of context, a lone digit here reads as
+    // meaningless rather than "offered in semester 1".
     const semesters = history.bySemester
       .filter((s) => s.count > 0)
-      .map((s) => getSemesterShortLabel(s.semester));
+      .map((s) => getSemesterLabel(s.semester));
     return semesters.length > 0
       ? tr('regularOffering', { semesters: semesters.join(', ') })
       : tr('noOfferingData');

@@ -53,6 +53,9 @@
     open?: boolean;
     studyProgram: StudyProgram;
     semester: Semester;
+    // The real academic year this term slot falls on — passed through to the
+    // add-course search so it searches ground-truth data for this term first.
+    targetAcademicYear: number;
     // 2-digit faculty code — ranks the student's own faculty's courses first
     // in the add-course search (nothing is excluded).
     preferredFacultyCode?: string;
@@ -72,6 +75,7 @@
     open = $bindable(true),
     studyProgram,
     semester,
+    targetAcademicYear,
     preferredFacultyCode,
     categories = [],
     onAddCourse,
@@ -139,6 +143,7 @@
       <StudyPlanSelectCoursePopover
         {studyProgram}
         {semester}
+        {targetAcademicYear}
         {preferredFacultyCode}
         onSelectCourse={onAddCourse}
       />

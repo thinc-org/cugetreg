@@ -13,6 +13,7 @@
     "check": "svelte-kit sync && svelte-check",
     "prepack": "svelte-kit sync",
     "lint": "eslint .",
+    "test": "node --test \"tests/*.test.mjs\"",
     "storybook": "storybook dev -p 6006 --ci",
     "build-storybook": "storybook build"
   },

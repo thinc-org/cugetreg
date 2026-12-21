@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "scrape": "python -m reg_scraper scrape"
+    "scrape": "python -m reg_scraper scrape",
+    "test": "python -m unittest discover -s tests"
   }
 }

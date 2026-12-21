@@ -98,6 +98,8 @@ matching_sections AS (
         AND c.academic_year = $2
         AND c.semester = $3::semester
 
+        AND ci.study_program = $1::study_program
+
         -- GenEd type (optional)
         AND ($4::gen_ed_type[] IS NULL OR c.gen_ed_type = ANY($4::gen_ed_type[]))
 
@@ -179,10 +181,10 @@ matching_courses AS (
 section_stats AS (
     SELECT
         course_id,
-        COUNT(*)::int                          AS sections_count,
-        COALESCE(SUM(max), 0)::int             AS capacity_sum,
-        COALESCE(SUM(max - regis), 0)::int     AS remaining_sum,
-        COUNT(*) FILTER (WHERE closed)::int    AS closed_sections_count,
+        COUNT(*)::int                                             AS sections_count,
+        COALESCE(SUM(max) FILTER (WHERE NOT closed), 0)::int      AS capacity_sum,
+        COALESCE(SUM(max - regis) FILTER (WHERE NOT closed), 0)::int AS remaining_sum,
+        COUNT(*) FILTER (WHERE closed)::int                       AS closed_sections_count,
         bool_or(is_favorite)                   AS is_favorite
     FROM matching_sections
     GROUP BY course_id

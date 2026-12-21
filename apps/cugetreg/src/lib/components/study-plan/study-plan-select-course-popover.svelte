@@ -135,9 +135,14 @@
   ]);
 
   // No per-plan academic year is stored yet, so search against the latest
-  // offered year — shortcut: seed/scraped course data may not cover every
-  // term, so unfilled terms simply show "ไม่พบรายวิชา".
-  const SEARCH_YEAR = ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
+  // offered year by default — but some terms (SUMMER especially) may have no
+  // scraped offerings yet for that latest catalog year even though earlier
+  // years have plenty, which used to show a misleading "ไม่พบรายวิชา" for a
+  // term that really is offered. courseNo isn't scoped to academicYear when
+  // actually added to the plan (addPlanItem only matches courseNo +
+  // studyProgram), so searching an earlier year here is safe.
+  const LATEST_YEAR = ALLOWED_ACADEMIC_YEAR[ALLOWED_ACADEMIC_YEAR.length - 1];
+  let effectiveYear = $state(LATEST_YEAR);
 
   let requestId = 0;
   async function fetchPage(reset: boolean, offset: number) {
@@ -145,22 +150,35 @@
     if (reset) loading = true;
     else loadingMore = true;
     try {
-      const res = await api.get<GetCourseResponse>('/courses', {
-        params: {
-          studyProgram,
-          academicYear: SEARCH_YEAR,
-          semester,
-          q: query || undefined,
-          genEdTypes: filter === 'gened' ? ('GENED' as GenEdType) : undefined,
-          limit: PAGE_SIZE,
-          offset,
-        },
-      });
-      if (id !== requestId) return;
+      // Step back through years (newest first) until one actually has
+      // results; loadMore (not reset) just keeps using whichever year the
+      // initial search settled on.
+      const candidateYears = reset
+        ? [...ALLOWED_ACADEMIC_YEAR].reverse()
+        : [effectiveYear];
+      let data: GetCourseResponse['data'] = [];
+      let chosenYear = effectiveYear;
+      for (const year of candidateYears) {
+        const res = await api.get<GetCourseResponse>('/courses', {
+          params: {
+            studyProgram,
+            academicYear: year,
+            semester,
+            q: query || undefined,
+            genEdTypes: filter === 'gened' ? ('GENED' as GenEdType) : undefined,
+            limit: PAGE_SIZE,
+            offset,
+          },
+        });
+        if (id !== requestId) return;
+        data = res.data.data;
+        chosenYear = year;
+        if (data.length > 0 || !reset) break;
+      }
+      effectiveYear = chosenYear;
       // Rank the student's own faculty first within this page — nothing is
       // excluded, just reordered; sorting only within the page (not the
       // whole accumulated list) keeps already-loaded pages from reshuffling.
-      const data = res.data.data;
       const page = preferredFacultyCode
         ? [...data].sort(
             (a, b) =>

@@ -308,7 +308,7 @@
                     course.duration,
                     locale.current,
                   ),
-                  subject: course.name,
+                  subject: course.abbrName,
                 } as Exam;
               })}
             />
@@ -335,7 +335,7 @@
                     course.duration,
                     locale.current,
                   ),
-                  subject: course.name,
+                  subject: course.abbrName,
                 } as Exam;
               })}
             />

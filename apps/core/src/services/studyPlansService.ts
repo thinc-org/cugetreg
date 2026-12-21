@@ -271,7 +271,7 @@ export const studyPlansService = {
           categories: true,
           customCreditTargets: true,
           items: {
-            orderBy: { itemOrder: "asc" },
+            orderBy: { courseNo: "asc" },
             include: { courseInfo: true },
           },
         },
@@ -801,7 +801,7 @@ export const studyPlansService = {
         where: { id: planId },
         include: {
           items: {
-            orderBy: { itemOrder: "asc" },
+            orderBy: { courseNo: "asc" },
             include: { courseInfo: true },
           },
         },

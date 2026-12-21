@@ -17,10 +17,17 @@ const CURRICULUM_ID = "cur-demo-eng";
 const CATEGORY = {
   core: "cp-cat-core",
   elective: "cp-cat-elective",
+  electiveRequired: "cp-cat-elective-required",
   gened: "cp-cat-gened",
   free: "cp-cat-free",
   interdisciplinary: "cp-cat-interdisciplinary",
 } as const;
+
+// วิชาเลือก (24 total) splits into วิชาบังคับเลือก (6, no default courses — the
+// student picks their own) and วิชาเลือก (18) — both as a single curriculum-wide
+// total rather than per-term, since there's no fixed term this has to land on.
+const ELECTIVE_REQUIRED_TOTAL = 6;
+const ELECTIVE_TOTAL = 18;
 
 interface RequiredCourse {
   courseNo: string;
@@ -163,16 +170,16 @@ const TERMS: Term[] = [
       { courseNo: "2110423", name: "SOFTWARE ENGINEERING", credit: 3 },
       { courseNo: "2110471", name: "Computer Networks I", credit: 3 },
     ],
-    categoryCredits: { elective: 3, gened: 3 },
+    categoryCredits: { gened: 3 },
   },
   {
     yearOfStudy: 3,
     semester: Semester.SECOND,
     required: [{ courseNo: "5500308", name: "TECH WRIT ENG", credit: 3 }],
-    // APPROVED ELECTIVES (3) + ELECTIVE (3) = 6 elective; Study Abroad for
-    // 21st Century Skill I (3) is its own interdisciplinary category;
-    // FREE ELECTIVE = 3.
-    categoryCredits: { elective: 6, interdisciplinary: 3, free: 3 },
+    // Study Abroad for 21st Century Skill I (3) is its own interdisciplinary
+    // category; FREE ELECTIVE = 3. Elective/elective-required credits are
+    // tracked as curriculum-wide totals below, not per-term.
+    categoryCredits: { interdisciplinary: 3, free: 3 },
   },
   {
     yearOfStudy: 3,
@@ -186,17 +193,16 @@ const TERMS: Term[] = [
     yearOfStudy: 4,
     semester: Semester.FIRST,
     required: [{ courseNo: "2110488", name: "Capstone Project I", credit: 2 }],
-    // 3x APPROVED ELECTIVES (3 each) = 9; 2x General Education (3 each) = 6.
-    categoryCredits: { elective: 9, gened: 6 },
+    // 2x General Education (3 each) = 6.
+    categoryCredits: { gened: 6 },
   },
   {
     yearOfStudy: 4,
     semester: Semester.SECOND,
     required: [{ courseNo: "2110489", name: "Capstone Project II", credit: 3 }],
-    // 2x APPROVED ELECTIVES (3 each) = 6 elective; Study Abroad for 21st
-    // Century Skill I (3) is its own interdisciplinary category;
-    // FREE ELECTIVE = 3.
-    categoryCredits: { elective: 6, interdisciplinary: 3, free: 3 },
+    // Study Abroad for 21st Century Skill I (3) is its own interdisciplinary
+    // category; FREE ELECTIVE = 3.
+    categoryCredits: { interdisciplinary: 3, free: 3 },
   },
 ];
 
@@ -284,6 +290,25 @@ async function main() {
         },
       });
     }
+
+    // Curriculum-wide totals, not scoped to any term — the student just needs
+    // to pick courses for these on their own, with no fixed term to land on.
+    await tx.officialCreditTarget.create({
+      data: {
+        curriculumId: CURRICULUM_ID,
+        categoryId: CATEGORY.elective,
+        targetCredit: ELECTIVE_TOTAL,
+      },
+    });
+    await tx.officialCreditTarget.create({
+      data: {
+        curriculumId: CURRICULUM_ID,
+        categoryId: CATEGORY.electiveRequired,
+        targetCredit: ELECTIVE_REQUIRED_TOTAL,
+      },
+    });
+    creditTotals.elective = ELECTIVE_TOTAL;
+    creditTotals.electiveRequired = ELECTIVE_REQUIRED_TOTAL;
 
     console.log("Credit totals by category:", creditTotals);
     console.log(

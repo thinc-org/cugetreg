@@ -32,6 +32,7 @@ async function main() {
   const categories: { id: string; name: string }[] = [
     { id: "cp-cat-core", name: "วิชาบังคับ" },
     { id: "cp-cat-elective", name: "วิชาเลือก" },
+    { id: "cp-cat-elective-required", name: "วิชาบังคับเลือก" },
     { id: "cp-cat-gened", name: "วิชาศึกษาทั่วไป" },
     { id: "cp-cat-free", name: "วิชาเลือกเสรี" },
     { id: "cp-cat-interdisciplinary", name: "วิชาสหสาขาวิชา (ศตวรรษที่ 21)" },

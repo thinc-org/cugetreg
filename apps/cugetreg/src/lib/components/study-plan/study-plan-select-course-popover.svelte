@@ -282,6 +282,7 @@
               onclick={() => {
                 onSelectCourse(course.course.courseNo, course.course.genEdType);
                 open = false;
+                query = '';
               }}
             >
               <span class="text-[14px] leading-5">

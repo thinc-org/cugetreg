@@ -110,8 +110,15 @@ jobs:
       # everyone's time chasing an unrelated diff. Every other target still
       # runs across the (turbo-filtered) affected packages as before.
       - name: Target
-        if: ${{ inputs.target && inputs.target != 'lint' }}
+        if: ${{ inputs.target && inputs.target != 'lint' && inputs.target != 'test' }}
         run: pnpm ${{ inputs.target }} ${{ steps.get-base-branch.outputs.TURBO_FILTER }}
+
+      # Tests bypass turbo: it succeeds with zero tasks and TURBO_FILTER can
+      # skip workspaces. The gate runs every required suite and fails when one
+      # is missing, runs zero tests, or has a failing test.
+      - name: Test gate
+        if: ${{ inputs.target == 'test' }}
+        run: bash scripts/ci/run-tests.sh
 
       - name: Lint (changed files only)
         if: ${{ inputs.target == 'lint' }}

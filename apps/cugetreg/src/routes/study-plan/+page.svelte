@@ -129,8 +129,8 @@
         errUnfavorite: 'ไม่สามารถนำออกจากรายการโปรดได้ กรุณาลองใหม่อีกครั้ง',
         errSaveCredits:
           'ไม่สามารถบันทึกเป้าหมายหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
-        errAddCategory: 'ไม่สามารถเพิ่มหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         warnCreditExceedsTotal: 'หน่วยกิตหมวดย่อยรวมเกินหน่วยกิตรวม',
+        cancelAddCategory: 'ยกเลิกเพิ่มหน่วยกิต',
         errDeleteCategory: 'ไม่สามารถลบหมวดหน่วยกิตได้ กรุณาลองใหม่อีกครั้ง',
         errCreatePlan: 'ไม่สามารถสร้างแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
         errDuplicatePlan: 'ไม่สามารถทำสำเนาแผนการเรียนได้ กรุณาลองใหม่อีกครั้ง',
@@ -206,8 +206,8 @@
         errAddCourse: 'Could not add the course. Please try again.',
         errUnfavorite: 'Could not remove from favorites. Please try again.',
         errSaveCredits: 'Could not save credit targets. Please try again.',
-        errAddCategory: 'Could not add credit category. Please try again.',
         warnCreditExceedsTotal: 'Sub-categories exceed total credits',
+        cancelAddCategory: 'Cancel adding credit',
         errDeleteCategory:
           'Could not delete credit category. Please try again.',
         errCreatePlan: 'Could not create the plan. Please try again.',
@@ -907,6 +907,9 @@
     nameDraft = Object.fromEntries(
       creditProgress.map((c) => [c.categoryId, c.label]),
     );
+    showAddCategoryRow = false;
+    newCategoryName = '';
+    newCategoryCredit = 0;
     editingCredits = true;
   }
 
@@ -929,12 +932,36 @@
       draftSubCreditSum > draftTotalTarget,
   );
 
+  // Once the add-category row is revealed, both fields must actually be
+  // filled in before confirming — an empty name or a left-at-zero credit
+  // isn't a real category to create.
+  const addCategoryIncomplete = $derived.by(
+    () =>
+      showAddCategoryRow && (!newCategoryName.trim() || newCategoryCredit <= 0),
+  );
+
+  let showAddCategoryRow = $state(false);
+  let newCategoryName = $state('');
+  let newCategoryCredit = $state(0);
+
+  // One "ยืนยัน" saves everything at once: any retargeted/renamed categories,
+  // plus the new category being added (if the student revealed that row and
+  // typed a name) — then exits edit mode, same as the rest of the Figma flow
+  // (เพิ่มหน่วยกิต only reveals the fields; ยืนยัน is what actually saves).
   async function saveCredits() {
     const planId = data.detail?.plan.id;
     if (!planId || savingCredits) return;
     savingCredits = true;
     try {
       await Promise.all([
+        ...(showAddCategoryRow && newCategoryName.trim()
+          ? [
+              api.post(`/study-plans/${planId}/categories`, {
+                name: newCategoryName.trim(),
+                targetCredit: newCategoryCredit,
+              }),
+            ]
+          : []),
         ...creditProgress
           .filter((c) => c.targetId && creditDraft[c.id] !== c.target)
           .map((c) =>
@@ -957,37 +984,14 @@
           : []),
       ]);
       editingCredits = false;
+      showAddCategoryRow = false;
+      newCategoryName = '';
+      newCategoryCredit = 0;
       await invalidateAll();
     } catch {
       showError(t('errSaveCredits'));
     } finally {
       savingCredits = false;
-    }
-  }
-
-  let addingCategory = $state(false);
-  let newCategoryName = $state('');
-  let newCategoryCredit = $state(0);
-
-  async function addCategory() {
-    const planId = data.detail?.plan.id;
-    if (!planId || !newCategoryName.trim() || addingCategory) return;
-    addingCategory = true;
-    try {
-      await api.post(`/study-plans/${planId}/categories`, {
-        name: newCategoryName.trim(),
-        targetCredit: newCategoryCredit,
-      });
-      newCategoryName = '';
-      newCategoryCredit = 0;
-      await invalidateAll();
-      // Still in edit mode — re-sync the drafts so the newly created category
-      // (and its default target) shows up instead of a blank row.
-      openEditCredits();
-    } catch {
-      showError(t('errAddCategory'));
-    } finally {
-      addingCategory = false;
     }
   }
 
@@ -1192,6 +1196,7 @@
                         data.detail.plan.studyProgram === 'T'}
                       studyProgram={data.detail.plan.studyProgram}
                       semester={term.semester}
+                      targetAcademicYear={academicYearForYear(studyYear.year)}
                       preferredFacultyCode={data.user.faculty ?? undefined}
                       categories={data.detail.categories}
                       onAddCourse={(courseNo, genEdType) =>
@@ -1597,7 +1602,7 @@
             {/if}
           {/each}
 
-          {#if editingCredits && canEditCategories}
+          {#if editingCredits && canEditCategories && showAddCategoryRow}
             <div class="flex items-center gap-2 text-sm">
               <input
                 bind:value={newCategoryName}
@@ -1621,22 +1626,34 @@
 
         <div class="flex gap-7">
           {#if editingCredits}
-            {#if canEditCategories}
+            {#if canEditCategories && showAddCategoryRow}
+              <Button
+                color="error"
+                class="bg-error-container text-on-error-container hover:ring-error-container h-12 flex-[2]"
+                onclick={() => {
+                  editingCredits = false;
+                  showAddCategoryRow = false;
+                  newCategoryName = '';
+                  newCategoryCredit = 0;
+                }}
+              >
+                {t('cancelAddCategory')}
+              </Button>
+            {:else if canEditCategories}
               <Button
                 variant="outlined"
                 color="neutral"
                 class="hover:bg-primary hover:text-on-primary text-primary ring-primary h-12 flex-[2]"
-                disabled={!newCategoryName.trim() ||
-                  addingCategory ||
-                  creditBudgetExceeded}
-                onclick={addCategory}
+                onclick={() => (showAddCategoryRow = true)}
               >
                 {t('addCategory')}
               </Button>
             {/if}
             <Button
               class="bg-primary text-on-primary hover:ring-primary h-12 flex-1 gap-1.5"
-              disabled={savingCredits || creditBudgetExceeded}
+              disabled={savingCredits ||
+                creditBudgetExceeded ||
+                addCategoryIncomplete}
               onclick={saveCredits}
             >
               {t('confirm')}

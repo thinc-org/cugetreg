@@ -39,12 +39,7 @@
 		})
 	);
 
-	let courseName: string = $derived.by(() => {
-		if (course.name.length > 20) {
-			return course.abbrName ?? course.name;
-		}
-		return course.name;
-	});
+	let courseName: string = $derived.by(() => course.abbrName ?? course.name);
 </script>
 
 <div

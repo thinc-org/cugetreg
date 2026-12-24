@@ -82,7 +82,7 @@
 	"dependencies": {
 		"@cugetreg/utils": "workspace:*",
 		"@lucide/svelte": "^0.562.0",
-		"@rodrigodagostino/svelte-sortable-list": "^2.1.10",
+		"@rodrigodagostino/svelte-sortable-list": "^2.2.6",
 		"@tailwindcss/cli": "^4.1.18",
 		"bits-ui": "^2.14.4",
 		"clsx": "^2.1.1",

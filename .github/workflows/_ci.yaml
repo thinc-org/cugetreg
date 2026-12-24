@@ -52,6 +52,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
 
+      - name: Setup Python
+        if: ${{ inputs.target == 'test' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/reg-scraper-py/pyproject.toml
+
+      - name: Install scraper package
+        if: ${{ inputs.target == 'test' }}
+        run: pip install -e ./apps/reg-scraper-py
+
       - name: Start PostgreSQL
         if: ${{ inputs.target == 'build' || inputs.target == 'test' || inputs.target == 'check' }}
         run: |
@@ -77,6 +89,12 @@ jobs:
         if: ${{ inputs.target == 'build' || inputs.target == 'test' || inputs.target == 'check' }}
         run: pnpm --filter @cugetreg/core exec prisma migrate deploy
 
+      # The gate bypasses turbo, so nothing else runs codegen before the API
+      # tests import src/generated (gitignored). --sql reads the migrated DB.
+      - name: Generate Prisma client
+        if: ${{ inputs.target == 'test' }}
+        run: pnpm --dir apps/core run codegen
+
       - name: Get branch name
         id: branch-name
         # Pinned to a SHA — tj-actions was the target of the Mar-2025 supply-chain
@@ -99,8 +117,15 @@ jobs:
       # everyone's time chasing an unrelated diff. Every other target still
       # runs across the (turbo-filtered) affected packages as before.
       - name: Target
-        if: ${{ inputs.target && inputs.target != 'lint' }}
+        if: ${{ inputs.target && inputs.target != 'lint' && inputs.target != 'test' }}
         run: pnpm ${{ inputs.target }} ${{ steps.get-base-branch.outputs.TURBO_FILTER }}
+
+      # Tests bypass turbo: it succeeds with zero tasks and TURBO_FILTER can
+      # skip workspaces. The gate runs every required suite and fails when one
+      # is missing, runs zero tests, or has a failing test.
+      - name: Test gate
+        if: ${{ inputs.target == 'test' }}
+        run: bash scripts/ci/run-tests.sh
 
       - name: Lint (changed files only)
         if: ${{ inputs.target == 'lint' }}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackEvent } from '$lib/analytics';
   import {
     downloadICS,
     generateExamICS,
@@ -81,6 +82,20 @@
   const finalExams = $derived(
     examDateOrder.finals.flatMap((key) => examsData.finals[key] ?? []),
   );
+  const hasExamConflict = $derived(
+    [
+      ...Object.values(examsData.midterms),
+      ...Object.values(examsData.finals),
+    ].some((dayExams) =>
+      dayExams.some((exam) => isExamConflicted(exam, dayExams)),
+    ),
+  );
+
+  $effect(() => {
+    if (hasExamConflict) {
+      trackEvent('schedule_conflict', { conflict_type: 'exam' });
+    }
+  });
   const midtermEndTime = $derived(
     getLatestExamTime(midtermExams, TIMETABLE_DEFAULT_END),
   );

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trackEvent } from '$lib/analytics';
   import { getColumnFromDay } from '$lib/mapper';
   import {
     isConflicted,
@@ -24,13 +25,25 @@
     onclick = () => {},
     startTime: timetableStart = TIMETABLE_DEFAULT_START,
   }: TimetableBlock = $props();
+
+  const section = $derived(
+    course.sections.find((sec) => sec.sectionNo === course.sectionNo),
+  );
+  const hasConflict = $derived(
+    !course.hidden &&
+      (section?.classes ?? []).some((period) =>
+        isConflicted(course.courseNo, period, cartItems),
+      ),
+  );
+
+  $effect(() => {
+    if (hasConflict)
+      trackEvent('schedule_conflict', { conflict_type: 'class' });
+  });
 </script>
 
 {#if !course.hidden}
   {@const courseNo = course.courseNo}
-  {@const section = course.sections.find(
-    (sec) => sec.sectionNo === course.sectionNo,
-  )}
   {#each section?.classes ?? [] as period, i (i)}
     {@const startTime = parsePeriodTime(period.periodStart)}
     {@const endTime = parsePeriodTime(period.periodEnd)}

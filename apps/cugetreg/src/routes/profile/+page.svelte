@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import { api } from '$lib/api';
   import { tryCatch } from '$lib/async-handler';
+  import Footer from '$lib/components/footer.svelte';
   import {
     getSemesterShortOptions,
     getYearOptions,
@@ -27,7 +28,6 @@
     type TimetableMetaData,
   } from '@cugetreg/ui/organisms/create-timetable';
   import { EditPersonalInfo } from '@cugetreg/ui/organisms/edit-personal-info';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
   import { PersonalInfo } from '@cugetreg/ui/organisms/personal-info';
   import { RatingHistory } from '@cugetreg/ui/organisms/rating-history';
   import { ScheduleList } from '@cugetreg/ui/organisms/schedule-list';

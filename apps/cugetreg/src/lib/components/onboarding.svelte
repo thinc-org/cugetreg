@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { trackEvent } from '$lib/analytics';
+
   import { ChevronLeft, ChevronRight, Dot, X } from 'lucide-svelte';
   import { prefersReducedMotion } from 'svelte/motion';
   import { fly } from 'svelte/transition';
@@ -175,7 +177,10 @@
         <button
           class="focus-visible:outline-primary flex size-11 items-center justify-center rounded-lg hover:cursor-pointer focus-visible:outline-offset-2"
           aria-label={t('exit')}
-          onclick={onCancel}
+          onclick={() => {
+            trackEvent('onboarding_complete');
+            onCancel();
+          }}
         >
           {t('getStarted')}
         </button>

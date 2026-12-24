@@ -26,6 +26,7 @@
     "@storybook/addon-vitest": "^10.6.2",
     "@storybook/svelte-vite": "^10.1.7",
     "@tsconfig/svelte": "^5.0.6",
+    "@types/gtag.js": "^0.0.20",
     "@types/node": "^24.10.1",
     "@typescript-eslint/eslint-plugin": "^8.49.0",
     "@typescript-eslint/parser": "^8.49.0",

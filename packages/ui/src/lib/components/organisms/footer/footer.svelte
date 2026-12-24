@@ -5,6 +5,12 @@
 	import { CUGetRegWhiteFull } from '../../logo/cugetreg/index.js';
 	import { GitHubMark } from '../../logo/vendor/index.js';
 
+	interface FooterProps {
+		onPromptPrivacyPreferences?: () => void;
+	}
+
+	const { onPromptPrivacyPreferences = () => {} }: FooterProps = $props();
+
 	const t = useTranslations(
 		defineMessages({
 			th: {
@@ -49,6 +55,8 @@
 	<div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 underline">
 		<a href="/privacy-policy">{t('privacyPolicy')}</a>
 		<a href="/terms-and-conditions">{t('terms')}</a>
-		<a href="/">{t('privacyPreferences')}</a>
+		<button type="button" class="cursor-pointer underline" onclick={onPromptPrivacyPreferences}>
+			{t('privacyPreferences')}
+		</button>
 	</div>
 </footer>

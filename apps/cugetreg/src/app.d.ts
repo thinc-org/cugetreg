@@ -5,3 +5,7 @@ declare namespace App {
     locale: import('@cugetreg/ui/i18n').Locale;
   }
 }
+
+interface Window {
+  dataLayer: IArguments[];
+}

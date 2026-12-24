@@ -1,9 +1,8 @@
 <script lang="ts">
+  import Footer from '$lib/components/footer.svelte';
   import termsConditions from '$lib/markdowns/terms-and-conditions.md?raw';
 
   import SvelteMarkdown from 'svelte-markdown';
-
-  import { Footer } from '@cugetreg/ui/organisms/footer';
 </script>
 
 <div class="flex flex-col items-center justify-center pt-5">

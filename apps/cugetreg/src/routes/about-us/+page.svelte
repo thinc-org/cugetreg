@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Footer from '$lib/components/footer.svelte';
   import { GOOGLE_FORM_URL } from '$lib/constants';
 
   import { Globe } from 'lucide-svelte';
@@ -7,7 +8,6 @@
   import { Facebook } from '@cugetreg/ui/logo/facebook';
   import { Instagram } from '@cugetreg/ui/logo/instagram';
   import { GitHubMark } from '@cugetreg/ui/logo/vendor';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
 </script>
 
 <div class="flex justify-center py-12">

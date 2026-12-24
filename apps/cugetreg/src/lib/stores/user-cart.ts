@@ -1,3 +1,4 @@
+import { trackEvent } from '$lib/analytics';
 import { api } from '$lib/api';
 import { tryCatch } from '$lib/async-handler';
 
@@ -272,7 +273,20 @@ async function flushUpdates(): Promise<void> {
 
     // 2. Per-item updates (parallel to keep things fast)
     const itemRequests = Array.from(itemPayloads.entries()).map(
-      ([itemId, payload]) => api.patch(`/carts/items/${itemId}`, payload),
+      async ([itemId, payload]) => {
+        await api.patch(`/carts/items/${itemId}`, payload);
+        if (payload.sectionNo !== undefined) {
+          const item = cachedStore
+            ? get(cachedStore).currentCart.items.find(
+                (item) => item.id === itemId,
+              )
+            : undefined;
+          trackEvent('select_section', {
+            course_code: item?.courseNo,
+            section: payload.sectionNo,
+          });
+        }
+      },
     );
     await Promise.all(itemRequests);
   };
@@ -450,6 +464,10 @@ export function useCartActions() {
       });
 
       const newItem = SingleCartItemResponseSchema.parse(res.data).data;
+      trackEvent('add_to_cart', {
+        items: [{ item_id: courseNo }],
+        semester: snapshot.currentCart.semester,
+      });
 
       // Fetch the full detail to get the new exam schedule and complete course data
       const detailRes = await api.get(`/carts/${currentCartId}`);
@@ -492,6 +510,16 @@ export function useCartActions() {
 
     try {
       await api.delete(`/carts/${currentCartId}/items/${itemId}`);
+      trackEvent('remove_from_cart', {
+        items: [
+          {
+            item_id: snapshot.currentCart.items.find(
+              (item) => item.id === itemId,
+            )?.courseNo,
+          },
+        ],
+        semester: snapshot.currentCart.semester,
+      });
 
       // Fetch the full detail to refresh exams and other derived data
       const detailRes = await api.get(`/carts/${currentCartId}`);
@@ -568,6 +596,14 @@ export function useCartActions() {
 
     try {
       await api.patch(`/carts/items/${itemId}`, fields);
+      if (fields.sectionNo !== undefined) {
+        trackEvent('select_section', {
+          course_code: get(userCart).currentCart.items.find(
+            (item) => item.id === itemId,
+          )?.courseNo,
+          section: fields.sectionNo,
+        });
+      }
       userCart.update((state) => ({
         ...state,
         currentCart: {
@@ -647,6 +683,7 @@ export function useCartActions() {
     }
 
     const newCart = SingleCartResponseSchema.parse(response.data).data;
+    trackEvent('create_schedule', { semester, academic_year: academicYear });
     const newCartId = newCart.id;
 
     // Try to fetch the full detail — degrade gracefully if it fails so the

@@ -2,9 +2,11 @@
   import { afterNavigate, goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { trackEvent } from '$lib/analytics';
   import { api } from '$lib/api';
   import { useSession } from '$lib/auth-client';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
+  import Footer from '$lib/components/footer.svelte';
   import MarkdownEditor from '$lib/components/markdown-editor.svelte';
   import ScheduleMismatchPopup from '$lib/components/schedule-mismatch-popup.svelte';
   import SelectedCourse from '$lib/components/selected-course.svelte';
@@ -60,7 +62,6 @@
   } from '@cugetreg/ui/molecules/section-table';
   import * as Select from '@cugetreg/ui/molecules/select';
   import { SelectTimetable } from '@cugetreg/ui/molecules/select-timetable';
-  import { Footer } from '@cugetreg/ui/organisms/footer';
   import * as Sidebar from '@cugetreg/ui/organisms/sidebar';
   import { formatDate, formatExamTime } from '@cugetreg/utils';
   import { UNKNOWN_FACULTY } from '@cugetreg/utils/faculty';
@@ -775,6 +776,7 @@
     try {
       const response = await api.post('/reviews', payload);
       SubmitReviewResponseSchema.parse(response.data);
+      trackEvent('submit_review', { course_code: payload.courseNo });
       await refreshReviews({ includeFacets: true, targetPage: 1 });
       reviewContent = '';
       toast.success(t('reviewSubmitted'), { position: 'bottom-right' });
@@ -874,6 +876,10 @@
 
   afterNavigate(() => {
     const loadedCourseNo = data.course.courseNo;
+
+    trackEvent('view_item', {
+      items: [{ item_id: loadedCourseNo }],
+    });
 
     if (loadedCourseNo === reviewsCourseNo) return;
 

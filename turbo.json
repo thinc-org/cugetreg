@@ -30,6 +30,8 @@
       "cache": false
     },
     "test": {
+      "env": ["DATABASE_URL"],
+      "dependsOn": ["codegen"],
       "cache": false
     },
     "storybook": {}

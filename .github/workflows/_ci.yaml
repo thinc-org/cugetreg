@@ -88,6 +88,12 @@ jobs:
         if: ${{ inputs.target == 'build' || inputs.target == 'test' || inputs.target == 'check' }}
         run: pnpm --filter @cugetreg/core exec prisma migrate deploy
 
+      # The gate bypasses turbo, so nothing else runs codegen before the API
+      # tests import src/generated (gitignored). --sql reads the migrated DB.
+      - name: Generate Prisma client
+        if: ${{ inputs.target == 'test' }}
+        run: pnpm --dir apps/core run codegen
+
       - name: Get branch name
         id: branch-name
         # Pinned to a SHA — tj-actions was the target of the Mar-2025 supply-chain

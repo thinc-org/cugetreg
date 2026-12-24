@@ -14,6 +14,7 @@ set -uo pipefail
 SUITES=(
   "web|apps/cugetreg|^ℹ tests [0-9]+$"
   "scraper|apps/reg-scraper-py|^Ran [0-9]+ tests? in "
+  "api|apps/core|^ +Tests +[0-9]+ "
 )
 
 cd "$(dirname "$0")/../.."

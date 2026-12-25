@@ -23,6 +23,7 @@ def _exam_to_dict(exam: ExamPeriod | None) -> dict[str, Any] | None:
 def _class_to_dict(cls: ClassItem) -> dict[str, Any]:
     return {
         "teachers": cls.teachers,
+        "teacherNames": [name.model_dump() for name in cls.teacherNames],
         "_id": None,
         "type": cls.type,
         "dayOfWeek": cls.dayOfWeek or "IA",

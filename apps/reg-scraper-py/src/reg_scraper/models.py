@@ -22,6 +22,15 @@ class ExamPeriod(BaseModel):
     date: str
 
 
+class TeacherName(BaseModel):
+    """full name for one abbr from the instructor csv"""
+
+    abbr: str
+    instructorId: str = ""
+    fullName: str
+    fullNameEn: str = ""
+
+
 class ClassItem(BaseModel):
     type: str
     dayOfWeek: DayOfWeek | None = None
@@ -29,6 +38,8 @@ class ClassItem(BaseModel):
     building: str | None = None
     room: str | None = None
     teachers: list[str] = Field(default_factory=list)
+    # only matched abbrs and one entry per person
+    teacherNames: list[TeacherName] = Field(default_factory=list)
 
 
 class Section(BaseModel):

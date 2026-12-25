@@ -12,6 +12,7 @@ The scraper does **not** call your API — it writes files and/or PostgreSQL row
 | Inspect scraped data without a DB | Run scraper with `SCRAPER_EXPORTERS=json`, open `apps/core/bin/courses.json` |
 | Load data into the mvp1 database | Set `SCRAPER_EXPORTERS=postgres` (or `json,postgres`) with the same `DATABASE_URL` as `apps/core` |
 | Check if a scrape finished | Read `apps/reg-scraper-py/data/scraper-status.json` |
+| Instructor full names (Backoffice) | `python -m reg_scraper instructors`, then open `apps/reg-scraper-py/data/instructors.csv` — see [Instructor CSV](#instructor-csv-instructorscsv) |
 | See live progress in the UI | Open http://localhost:5173/scraper (reads status file) |
 
 Run from repo root: `pnpm scraper:run`
@@ -24,6 +25,7 @@ Run from repo root: `pnpm scraper:run`
 |------|---------|-------------|
 | `apps/core/bin/courses.json` | `SCRAPER_JSON_OUTPUT` | Full scrape result — array of course objects |
 | `apps/reg-scraper-py/data/scraper-status.json` | `SCRAPER_STATUS_OUTPUT` | Run status + progress counters |
+| `apps/reg-scraper-py/data/instructors.csv` | `INSTRUCTORS_PATH` | Instructor abbreviation → full name, per course section. Written by the `instructors` command, read by `scrape` |
 
 Both paths are configurable in `apps/reg-scraper-py/.env`.
 
@@ -145,7 +147,23 @@ abbreviated `ก.ย.` the site actually prints) and is fixed.
 | `period.end` | string | `"17:00"` |
 | `building` | string \| null | |
 | `room` | string \| null | |
-| `teachers` | string[] | Professor codes/names |
+| `teachers` | string[] | Instructor abbreviations, as Reg Chula prints them (`"NNN"`) |
+| `teacherNames` | object[] | Who those abbreviations are, from the [instructor CSV](#instructor-csv-instructorscsv). Only abbreviations that matched; empty when none did or there is no CSV |
+
+`teacherNames[]` entries:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `abbr` | string | The abbreviation in `teachers` this entry belongs to |
+| `instructorId` | string | Reg Chula's instructor id; the only stable identity |
+| `fullName` | string | Thai name and surname (`"สมชาย ใจดี"`); English if there is no Thai |
+| `fullNameEn` | string | English name and surname, upper case as Reg Chula gives it (`"SOMCHAI JAIDEE"`) |
+
+How to show them: list `teachers` as before, and put the full name(s) for an
+abbreviation (every `teacherNames` entry with that `abbr`) behind a hover/click.
+An abbreviation with no entry shows as just the abbreviation. **One abbreviation
+can have several entries**: 2110211 section 1 prints `NNN` once, and it is two
+different people, so both names belong behind it.
 
 ---
 
@@ -173,6 +191,7 @@ for any loader reading `courses.json`.
 | `classes[].dayOfWeek` | `course_class.day_of_week` | `IA` → `IR` |
 | `classes[].period` | `course_class.period_start` / `period_end` | |
 | `classes[].teachers` | `course_class.professors` | text array |
+| `classes[].teacherNames` | — | **Not written to Postgres yet.** There is no column for it; until `apps/core` adds one, full names are only in `courses.json` and the CSV |
 | `creditHours` contains `S/U` | `course_info.grading_type` | → `SU`, else `LETTER` |
 | `midterm` / `final` | `course.midterm_start` / `_end`, `final_start` / `_end` | UTC, written naive — the columns are `TIMESTAMP(3)`, which Prisma reads back as UTC |
 
@@ -263,11 +282,51 @@ See `apps/core/bin/courses.json` after a run, or this abbreviated shape:
       "period": { "start": "16:00", "end": "17:00" },
       "building": "MAHIT",
       "room": "401",
-      "teachers": ["PLL"]
+      "teachers": ["PLL"],
+      "teacherNames": [
+        { "abbr": "PLL", "instructorId": "…", "fullName": "…", "fullNameEn": "…" }
+      ]
     }]
   }]
 }
 ```
+
+---
+
+## Instructor CSV (`instructors.csv`)
+
+Written by `python -m reg_scraper instructors` from the JSON API behind
+[cas.reg.chula.ac.th/class/course-schedule](https://cas.reg.chula.ac.th/class/course-schedule),
+for the term in `SCRAPER_ACADEMIC_YEAR` / `SCRAPER_SEMESTER` and every study
+program in `SCRAPER_STUDY_PROGRAMS`. UTF-8 with a BOM, so Excel shows Thai.
+
+| Column | Example | Notes |
+|--------|---------|-------|
+| `course_no` | `2110211` | |
+| `instructor_abbr` | `NNN` | As on the class schedule |
+| `instructor_full_name` | `สมชาย ใจดี` | Thai name + surname; English if there is no Thai. No title |
+| `instructor_full_name_en` | `SOMCHAI JAIDEE` | |
+| `section` | `1` | |
+| `study_program` | `S` | `S` / `T` / `I` |
+| `academic_year` | `2569` | Buddhist era, like the rest of the scraper (the CAS API itself takes 2026) |
+| `semester` | `2` | `1` / `2` / `3` |
+| `instructor_id` | `2110054` | Reg Chula's id — the only stable key for a person |
+| `position_th` | `อาจารย์ ดร.` | Academic title, Thai |
+| `position_en` | `Lecturer Dr.` | Academic title, English |
+
+**One row per (study program, term, course, section, abbreviation, instructor).**
+A team-taught section has one row per instructor; an abbreviation two people
+share has two rows. Look a name up by the whole key — an abbreviation alone is
+not a person:
+
+| Case (2569/2) | What the CSV has |
+|---------------|------------------|
+| `KSC` in 2110524, 2603312, 2604433 | Three different people, one per course |
+| `NNN` in 2110211 sec 1 | Two people (ids 2110054 and 2726014), same section |
+| `KLK` in 2401619 sec 1 | Two people (ids 2401024 and 3702011), same section |
+| 2110215 sec 33 | `CNP`, `PVK`, `VKJ` — one row each |
+
+A course with no instructor assigned has no rows.
 
 ---
 

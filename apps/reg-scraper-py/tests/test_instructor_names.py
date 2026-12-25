@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from reg_scraper import __main__ as cli
 from reg_scraper.config import settings
 from reg_scraper.exporters.instructor_csv_exporter import (
     FIELDNAMES,
@@ -17,6 +18,7 @@ from reg_scraper.exporters.instructor_csv_exporter import (
 )
 from reg_scraper.exporters.json_exporter import course_to_mongo_dump
 from reg_scraper.models import ClassItem, Course, Period, Section
+from reg_scraper.pipeline import ScraperPipeline
 from reg_scraper.processors.enrich_processor import EnrichProcessor
 from reg_scraper.processors.instructor_names import InstructorDirectory
 from reg_scraper.receivers import cas_instructor_receiver as cas
@@ -130,8 +132,8 @@ class DetailRowTests(unittest.TestCase):
 
 
 class ReceiverTests(Base):
-    def scrape(self, detail_responses, listing=None, fresh=False):
-        """run a scrape against a fake cas and return rows and calls"""
+    def scrape(self, detail_responses, listing=None, fresh=False, run=None):
+        """run a scrape against a fake cas and return the result and calls"""
         listing = listing or [
             {
                 "data": [{"coursecode": "2110211"}, {"coursecode": "2110215"}],
@@ -161,8 +163,9 @@ class ReceiverTests(Base):
 
         session = Mock()
         session.get.side_effect = get
+        run = run or cas.CasInstructorReceiver.for_settings().scrape
         with patch.object(cas, "create_session", return_value=session):
-            rows = cas.CasInstructorReceiver.for_settings().scrape(fresh=fresh)
+            rows = run(fresh=fresh)
         session.close.assert_called_once()
         return rows, calls
 
@@ -261,6 +264,92 @@ class ReceiverTests(Base):
         self.assertEqual(set(receiver.records()), {("S", "2110211")})
         self.assertFalse(receiver.is_complete())
 
+    def test_half_written_last_line_does_not_swallow_the_next_course(self):
+        receiver = cas.CasInstructorReceiver.for_settings()
+        receiver.checkpoint.write_text(
+            checkpoint_line("2110215") + '{"study_program": "S", "acad',
+            encoding="utf-8",
+        )
+        _rows, calls = self.scrape(
+            {
+                "2110211": self.ok("2110211"),
+                "2110215": None,
+                "2110524": self.ok("2110524"),
+            }
+        )
+        self.assertEqual(
+            [value for kind, value in calls if kind == "detail"],
+            ["2110211-2026-2-S", "2110524-2026-2-S"],
+        )
+        self.assertEqual(
+            set(receiver.records()),
+            {("S", "2110211"), ("S", "2110215"), ("S", "2110524")},
+        )
+        self.assertTrue(receiver.is_complete())
+
+    def test_last_line_missing_its_newline_is_fetched_again(self):
+        receiver = cas.CasInstructorReceiver.for_settings()
+        receiver.checkpoint.write_text(
+            checkpoint_line("2110215") + checkpoint_line("2110211").rstrip("\n"),
+            encoding="utf-8",
+        )
+        _rows, calls = self.scrape(
+            {
+                "2110211": self.ok("2110211"),
+                "2110215": None,
+                "2110524": self.ok("2110524"),
+            }
+        )
+        self.assertEqual(
+            [value for kind, value in calls if kind == "detail"],
+            ["2110211-2026-2-S", "2110524-2026-2-S"],
+        )
+        self.assertEqual(len(receiver.records()), 3)
+        self.assertTrue(receiver.is_complete())
+
+    def test_failed_course_keeps_the_old_csv_until_a_rerun_gets_it(self):
+        self.csv_path.write_text("old file\n", encoding="utf-8")
+        failing = [response(500)] * cas.MAX_TRIES
+        with self.assertRaisesRegex(RuntimeError, "left as it is"):
+            self.scrape(
+                {
+                    "2110211": failing,
+                    "2110215": self.ok("2110215"),
+                    "2110524": self.ok("2110524"),
+                },
+                run=ScraperPipeline().run_instructors,
+            )
+        self.assertEqual(self.csv_path.read_text(encoding="utf-8"), "old file\n")
+
+        # the rerun fetches the missed course then writes every course
+        _count, calls = self.scrape(
+            {"2110211": self.ok("2110211"), "2110215": None, "2110524": None},
+            run=ScraperPipeline().run_instructors,
+        )
+        self.assertEqual(
+            [value for kind, value in calls if kind == "detail"], ["2110211-2026-2-S"]
+        )
+        with self.csv_path.open(encoding="utf-8-sig", newline="") as handle:
+            courses = {row["course_no"] for row in csv.DictReader(handle)}
+        self.assertEqual(courses, {"2110211", "2110215", "2110524"})
+
+    def test_rebuild_from_an_unfinished_checkpoint_warns_but_writes(self):
+        receiver = cas.CasInstructorReceiver.for_settings()
+        receiver.checkpoint.write_text(checkpoint_line("2110211"), encoding="utf-8")
+        with self.assertLogs("reg_scraper", level="WARNING") as logs:
+            cli.run_instructors(fresh=False, rebuild=True)
+        self.assertIn("unfinished run", "\n".join(logs.output))
+        self.assertIn("2110211", self.csv_path.read_text(encoding="utf-8-sig"))
+
+        # a finished checkpoint rebuilds quietly
+        with receiver.checkpoint.open("a", encoding="utf-8") as handle:
+            handle.write(
+                json.dumps({"complete": True, "academic_year": "2569", "semester": "2"})
+                + "\n"
+            )
+        with self.assertNoLogs("reg_scraper", level="WARNING"):
+            cli.run_instructors(fresh=False, rebuild=True)
+
     def test_checkpoint_from_another_term_is_ignored(self):
         receiver = cas.CasInstructorReceiver.for_settings()
         receiver.checkpoint.write_text(
@@ -277,6 +366,18 @@ class ReceiverTests(Base):
             encoding="utf-8",
         )
         self.assertEqual(receiver.records(), {})
+
+
+def checkpoint_line(code):
+    """one finished course as the receiver writes it"""
+    record = {
+        "study_program": "S",
+        "academic_year": "2569",
+        "semester": "2",
+        "course_no": code,
+        "instructors": cas.instructors_from_detail(DETAIL[code]),
+    }
+    return json.dumps(record, ensure_ascii=False) + "\n"
 
 
 def instructor_rows(code, program="S", year="2569", semester="2"):

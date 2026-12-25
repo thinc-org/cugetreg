@@ -12,6 +12,8 @@ from reg_scraper.receivers.cas_instructor_receiver import CasInstructorReceiver
 from reg_scraper.receivers.cucis_receiver import CucisReceiver
 from reg_scraper.receivers.gened_receiver import GenEdReceiver
 
+logger = logging.getLogger(__name__)
+
 
 def configure_logging() -> None:
     logging.basicConfig(
@@ -49,9 +51,16 @@ def run_gened(fresh: bool, rebuild: bool) -> int:
 
 def run_instructors(fresh: bool, rebuild: bool) -> int:
     if rebuild:
-        InstructorCsvExporter().export(
-            CasInstructorReceiver.for_settings().rows_from_checkpoint()
-        )
+        receiver = CasInstructorReceiver.for_settings()
+        if not receiver.is_complete():
+            # still writes so one course that keeps failing cant block the csv
+            logger.warning(
+                "%s is from an unfinished run, so the CSV will miss the courses it "
+                "has not fetched yet. Run `instructors` without --rebuild to fetch "
+                "them first.",
+                receiver.checkpoint,
+            )
+        InstructorCsvExporter().export(receiver.rows_from_checkpoint())
         return 0
     ScraperPipeline().run_instructors(fresh=fresh)
     return 0

@@ -66,7 +66,15 @@ class ScraperPipeline:
         """
         logger.info("=== Instructor names (cas.reg.chula.ac.th) ===")
         InstructorCsvExporter.check_writable()
-        rows = CasInstructorReceiver.for_settings().scrape(fresh=fresh)
+        receiver = CasInstructorReceiver.for_settings()
+        rows = receiver.scrape(fresh=fresh)
+        if not receiver.is_complete():
+            # missed courses would lose their names so keep the old csv for now
+            raise RuntimeError(
+                f"Some courses could not be fetched, so {InstructorCsvExporter.path()} "
+                "was left as it is. Re-run `instructors` to fetch just those, "
+                "or `instructors --rebuild` to write the CSV without them."
+            )
         InstructorCsvExporter().export(rows)
         return len(rows)
 

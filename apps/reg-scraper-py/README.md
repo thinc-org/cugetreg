@@ -739,9 +739,9 @@ per course, flushed as it goes:
 
 | Situation | What happens |
 |-----------|--------------|
-| Run interrupted (Ctrl+C, outage, pod evicted) | Next run resumes, fetching only the courses not in the checkpoint |
+| Run interrupted (Ctrl+C, outage, pod evicted) | Next run resumes, fetching only the courses not in the checkpoint. A line cut off half written is dropped first and its course fetched again |
 | Run finished | A completion line is written. The next run starts over, so reassigned instructors are picked up; `--rebuild` still works from it |
-| A request fails | Retried with backoff (2, 4, 8, 16 s). Still failing: that course is skipped and logged, the run does not count as finished, and the next run fetches just the skipped ones |
+| A request fails | Retried with backoff (2, 4, 8, 16 s). Still failing: that course is skipped and logged, and the run does not count as finished. The command then exits with an error and leaves the CSV as it was, so a partial run cannot drop names the daily scrape already has. The next run fetches just the skipped ones and replaces the CSV once every course is in. If one course keeps failing, `--rebuild` writes the CSV from what was fetched, with a warning that it is incomplete |
 | `SCRAPER_MAX_CONSECUTIVE_FAILURES` (20) courses fail in a row | Treated as CAS being down. The run stops, the checkpoint is kept, the CSV is not touched |
 | Nothing at all came back | The CSV is not overwritten. An empty result means something is wrong, not that nobody teaches |
 

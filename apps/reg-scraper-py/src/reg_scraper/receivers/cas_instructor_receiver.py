@@ -256,12 +256,25 @@ class CasInstructorReceiver:
             )
             self.checkpoint.unlink()
         else:
+            self._drop_torn_line()
             logger.info(
                 "Resuming %s (%d courses already fetched). "
                 "Re-run with --fresh to discard it.",
                 self.checkpoint,
                 len(self.records()),
             )
+
+    def _drop_torn_line(self) -> None:
+        """cut a half written last line left by a killed run
+        appending after it would glue the next course onto it and lose that too
+        the course on the cut line is just fetched again
+        """
+        data = self.checkpoint.read_bytes()
+        if not data or data.endswith(b"\n"):
+            return
+        logger.warning("Dropping a half written last line from %s", self.checkpoint)
+        with self.checkpoint.open("r+b") as handle:
+            handle.truncate(data.rfind(b"\n") + 1)
 
     def rows_from_checkpoint(self) -> list[dict[str, str]]:
         """one row per program course section abbr and instructor"""
@@ -372,7 +385,7 @@ class CasInstructorReceiver:
 
                 if failed:
                     logger.warning(
-                        "%d course(s) could not be fetched and are left out; "
+                        "%d course(s) could not be fetched; "
                         "re-run `instructors` to fetch just those",
                         failed,
                     )

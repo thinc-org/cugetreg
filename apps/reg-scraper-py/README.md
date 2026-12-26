@@ -781,13 +781,14 @@ still exports, with abbreviations only.
 | `KLK` in 2401619 sec 1 is two people too, printed `KLK, KLK` | The same thing, the other way round |
 | 2110215 sec 33 lists each of `CNP`, `PVK`, `VKJ` twice per class | Rows repeat and must be deduplicated, by instructor id |
 
-**In Postgres** they go to `course_class.professor_names` (JSONB, added by the
-`apps/core` migration `20261218000000_add_professor_names`), the same list as
-`teacherNames`. `professors` stays the abbreviations, as before. The course API
-returns the column as `professorNames` and the course page shows each name on
-hover/tap over its abbreviation.
+**In Postgres** each person is a row in `professor` (keyed by the CAS
+instructor id) and `course_class_professor` links a class to them with the
+abbreviation and order, both added by the `apps/core` migration
+`20261226000000_add_professor_table`. `professors` stays the abbreviations, as
+before. The course API returns the names as `professorNames` and the course page
+shows each name on hover/tap over its abbreviation.
 
-The export checks that the column exists before writing it. A scraper deployed
+The export checks that the tables exist before writing them. A scraper deployed
 ahead of the migration logs a warning and exports without names rather than
 failing the run's single transaction.
 

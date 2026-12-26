@@ -6,11 +6,10 @@ from datetime import UTC, datetime, timedelta
 
 import psycopg
 from cuid2 import cuid_wrapper
-from psycopg.types.json import Jsonb
 
 from reg_scraper.config import settings
 from reg_scraper.exporters.base import Exporter
-from reg_scraper.models import Course
+from reg_scraper.models import Course, TeacherName
 
 logger = logging.getLogger(__name__)
 
@@ -71,34 +70,27 @@ def parse_exam_period(period: dict | None) -> tuple[datetime | None, datetime | 
     return start, start + (_clock(end_raw) - _clock(start_raw))
 
 
-def has_column(cur: psycopg.Cursor, table: str, column: str) -> bool:
-    cur.execute(
-        """
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = %s AND column_name = %s
-        """,
-        (table, column),
-    )
-    return cur.fetchone() is not None
+def has_table(cur: psycopg.Cursor, table: str) -> bool:
+    cur.execute("SELECT to_regclass(%s)", (table,))
+    row = cur.fetchone()
+    return row is not None and row[0] is not None
 
 
 class PostgresExporter(Exporter[list[Course]]):
     """Upserts scraped courses into mvp1-dev PostgreSQL schema (Prisma)."""
 
     def __init__(self) -> None:
-        self.write_professor_names = False
+        self.write_professors = False
 
     def export(self, courses: list[Course]) -> None:
         with psycopg.connect(settings.database_url) as conn:
             with conn.cursor() as cur:
                 # skip names if the migration is not applied yet
-                self.write_professor_names = has_column(
-                    cur, "course_class", "professor_names"
-                )
-                if not self.write_professor_names:
+                self.write_professors = has_table(cur, "course_class_professor")
+                if not self.write_professors:
                     logger.warning(
-                        "course_class.professor_names does not exist yet (apps/core "
-                        "migration not applied); exporting without instructor names"
+                        "professor tables do not exist yet (apps/core migration not "
+                        "applied); exporting without instructor names"
                     )
                 for course in courses:
                     self._upsert_course(cur, course)
@@ -244,31 +236,51 @@ class PostgresExporter(Exporter[list[Course]]):
                 if cls.dayOfWeek is None:
                     continue
                 start, end = normalize_class_period(cls.period.start, cls.period.end)
-                values = [
-                    generate_cuid(),
-                    section_id,
-                    cls.type,
-                    map_day_of_week(cls.dayOfWeek),
-                    start,
-                    end,
-                    cls.building,
-                    cls.room,
-                    cls.teachers or [],
-                ]
-                columns = (
-                    "id, section_id, type, day_of_week, period_start, period_end, "
-                    "building, room, professors"
-                )
-                if self.write_professor_names:
-                    columns += ", professor_names"
-                    values.append(
-                        Jsonb([name.model_dump() for name in cls.teacherNames])
-                    )
-                placeholders = ", ".join(["%s"] * len(values))
+                class_id = generate_cuid()
                 cur.execute(
-                    f"""
-                    INSERT INTO course_class ({columns}, created_at, updated_at)
-                    VALUES ({placeholders}, NOW(), NOW())
+                    """
+                    INSERT INTO course_class (
+                      id, section_id, type, day_of_week, period_start, period_end,
+                      building, room, professors, created_at, updated_at
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
                     """,
-                    values,
+                    (
+                        class_id,
+                        section_id,
+                        cls.type,
+                        map_day_of_week(cls.dayOfWeek),
+                        start,
+                        end,
+                        cls.building,
+                        cls.room,
+                        cls.teachers or [],
+                    ),
                 )
+                if self.write_professors:
+                    self._link_professors(cur, class_id, cls.teacherNames)
+
+    def _link_professors(
+        self, cur: psycopg.Cursor, class_id: str, names: list[TeacherName]
+    ) -> None:
+        for seq, name in enumerate(names):
+            if not name.instructorId:
+                continue  # no cas id so no professor row
+            cur.execute(
+                """
+                INSERT INTO professor (id, full_name, full_name_en, created_at, updated_at)
+                VALUES (%s, %s, %s, NOW(), NOW())
+                ON CONFLICT (id) DO UPDATE SET
+                  full_name = EXCLUDED.full_name,
+                  full_name_en = EXCLUDED.full_name_en,
+                  updated_at = NOW()
+                """,
+                (name.instructorId, name.fullName, name.fullNameEn),
+            )
+            cur.execute(
+                """
+                INSERT INTO course_class_professor (id, class_id, professor_id, abbr, seq)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT DO NOTHING
+                """,
+                (generate_cuid(), class_id, name.instructorId, name.abbr, seq),
+            )

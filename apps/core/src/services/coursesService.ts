@@ -15,21 +15,28 @@ import type {
   GetCourseQuerySchema,
   GetCourseReviewQuerySchema,
 } from "@cugetreg/zod-schemas/courses";
-import {
-  type CourseDetails,
-  type CourseReview,
-  type GetCourseResponse,
-  type ProfessorName,
-  ProfessorNameSchema,
+import type {
+  CourseDetails,
+  CourseReview,
+  GetCourseResponse,
 } from "@cugetreg/zod-schemas/courses-response";
 
-const ProfessorNamesSchema = ProfessorNameSchema.array();
-
-// bad or missing data means no names so the page still loads
-function parseProfessorNames(value: unknown): ProfessorName[] {
-  const parsed = ProfessorNamesSchema.safeParse(value ?? []);
-  return parsed.success ? parsed.data : [];
-}
+// sections with their classes and who teaches each class
+const courseDetailInclude = {
+  courseInfo: true,
+  sections: {
+    include: {
+      classes: {
+        include: {
+          classProfessors: {
+            include: { professor: true },
+            orderBy: { seq: "asc" },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CourseInclude;
 
 //1.1 Query Course
 async function queryCourse(
@@ -273,10 +280,7 @@ async function getCourseDetail(
       academicYear,
       semester: mapSemester(semester),
     },
-    include: {
-      courseInfo: true,
-      sections: { include: { classes: true } },
-    },
+    include: courseDetailInclude,
   });
 
   // The requested term (e.g. a future year a study plan projects forward to)
@@ -285,10 +289,7 @@ async function getCourseDetail(
   if (!course) {
     const offerings = await prisma.course.findMany({
       where: { courseNo, studyProgram: mapStudyProgram(studyProgram) },
-      include: {
-        courseInfo: true,
-        sections: { include: { classes: true } },
-      },
+      include: courseDetailInclude,
     });
     course =
       offerings.sort(
@@ -307,9 +308,15 @@ async function getCourseDetail(
       ...course,
       sections: course.sections.map((section) => ({
         ...section,
-        classes: section.classes.map((cls) => ({
+        // same professorNames shape as before so the page needs no change
+        classes: section.classes.map(({ classProfessors, ...cls }) => ({
           ...cls,
-          professorNames: parseProfessorNames(cls.professorNames),
+          professorNames: classProfessors.map(({ abbr, professor }) => ({
+            abbr,
+            instructorId: professor.id,
+            fullName: professor.fullName,
+            fullNameEn: professor.fullNameEn,
+          })),
         })),
       })),
     },

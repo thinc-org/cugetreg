@@ -22,8 +22,8 @@ class ClassPeriodTests(unittest.TestCase):
 class FakeCursor:
     """fake cursor that records the sql it gets"""
 
-    def __init__(self, has_professor_names):
-        self.has_professor_names = has_professor_names
+    def __init__(self, has_professor_tables):
+        self.has_professor_tables = has_professor_tables
         self.executed = []
         self._last = ""
 
@@ -32,8 +32,8 @@ class FakeCursor:
         self.executed.append((" ".join(sql.split()), params))
 
     def fetchone(self):
-        if "information_schema.columns" in self._last:
-            return (1,) if self.has_professor_names else None
+        if "to_regclass" in self._last:
+            return ("course_class_professor" if self.has_professor_tables else None,)
         return None
 
     def __enter__(self):
@@ -61,7 +61,7 @@ class FakeConnection:
 
 
 class ProfessorNamesExportTests(unittest.TestCase):
-    def export(self, has_column):
+    def export(self, has_tables):
         from unittest.mock import patch
 
         from reg_scraper.exporters import postgres_exporter
@@ -109,26 +109,35 @@ class ProfessorNamesExportTests(unittest.TestCase):
                 )
             ],
         )
-        cursor = FakeCursor(has_column)
+        cursor = FakeCursor(has_tables)
         with patch.object(
             postgres_exporter.psycopg, "connect", return_value=FakeConnection(cursor)
         ):
             postgres_exporter.PostgresExporter().export([course])
-        return next(
-            (sql, params)
-            for sql, params in cursor.executed
-            if sql.startswith("INSERT INTO course_class")
-        )
+        return cursor.executed
 
-    def test_writes_names_when_the_column_exists(self):
-        sql, params = self.export(has_column=True)
-        self.assertIn("professors, professor_names, created_at", sql)
-        self.assertEqual(sql.count("%s"), len(params))
-        self.assertEqual([name["instructorId"] for name in params[-1].obj], ["1", "2"])
+    def inserts(self, executed, table):
+        return [
+            params
+            for sql, params in executed
+            if sql.startswith(f"INSERT INTO {table} ")
+        ]
+
+    def test_writes_each_professor_and_links_them_to_the_class(self):
+        executed = self.export(has_tables=True)
+        [class_row] = self.inserts(executed, "course_class")
+        professors = self.inserts(executed, "professor")
+        self.assertEqual(professors, [("1", "ก ข", "A B"), ("2", "ค ง", "C D")])
+        links = self.inserts(executed, "course_class_professor")
+        # class id professor id abbr and order
+        self.assertEqual(
+            [link[1:] for link in links],
+            [(class_row[0], "1", "NNN", 0), (class_row[0], "2", "NNN", 1)],
+        )
 
     def test_skips_names_before_the_migration(self):
         with self.assertLogs("reg_scraper.exporters.postgres_exporter", "WARNING"):
-            sql, params = self.export(has_column=False)
-        self.assertNotIn("professor_names", sql)
-        self.assertEqual(sql.count("%s"), len(params))
-        self.assertEqual(params[-1], ["NNN"])
+            executed = self.export(has_tables=False)
+        self.assertEqual(len(self.inserts(executed, "course_class")), 1)
+        self.assertEqual(self.inserts(executed, "professor"), [])
+        self.assertEqual(self.inserts(executed, "course_class_professor"), [])

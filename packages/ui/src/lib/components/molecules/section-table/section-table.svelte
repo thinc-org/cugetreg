@@ -5,7 +5,7 @@
 
 	import { getBuildingFullName } from '@cugetreg/utils/buildings';
 
-	import type { SectionTableData } from '.';
+	import type { ClassInfo, SectionTableData, TeacherInfo } from '.';
 
 	import { Chip } from '../../atoms/chip';
 	import { SelectorButton } from '../../atoms/selector-button';
@@ -73,7 +73,17 @@
 	};
 
 	const isMobile = new MediaQuery('max-width: 767px', false);
-	let openLocationId = $state<string | null>(null);
+	// phones and touch screens like tablets open teacher tooltips on tap
+	const tapToOpen = new MediaQuery('(max-width: 767px), (hover: none)', false);
+	// only one tooltip open at a time for rooms and teachers
+	let openTooltipId = $state<string | null>(null);
+
+	// english names come in all caps
+	const titleCase = (name: string) =>
+		name.toLowerCase().replace(/(^|[\s-])\S/g, (letter) => letter.toUpperCase());
+
+	const teacherName = (name: TeacherInfo['names'][number]) =>
+		locale.current === 'en' ? titleCase(name.en) || name.th : name.th || titleCase(name.en);
 </script>
 
 {#if boxed}
@@ -115,7 +125,7 @@
 								<div
 									class={`font-sarabun text-body2 grid w-full grid-cols-[32fr_98fr_60fr_38fr] gap-2 py-2 ${isClosed(row) ? 'text-section-muted' : 'text-on-surface'}`}
 								>
-									<div class="pr-0">{cls.teacher}</div>
+									<div class="pr-0">{@render teacherList(cls, `boxed-${i}-${j}`)}</div>
 									<div class="pr-0">{cls.schedule}</div>
 									<div class="pr-0">{@render classLocation(cls.room, `boxed-${i}-${j}`)}</div>
 									<div>{cls.type}</div>
@@ -174,7 +184,7 @@
 						<TableCell
 							class={`text-body2 py-5 ${isClosed(row) ? 'text-section-muted' : 'text-section-foreground'}`}
 						>
-							{cls.teacher}
+							{@render teacherList(cls, `table-${i}-${j}`)}
 						</TableCell>
 
 						<TableCell
@@ -222,11 +232,11 @@
 	})}
 
 	<Tooltip.Root
-		open={openLocationId === locationId}
+		open={openTooltipId === locationId}
 		disableCloseOnTriggerClick={isMobile.current}
 		onOpenChange={(open) => {
-			if (open) openLocationId = locationId;
-			else if (openLocationId === locationId) openLocationId = null;
+			if (open) openTooltipId = locationId;
+			else if (openTooltipId === locationId) openTooltipId = null;
 		}}
 	>
 		<Tooltip.Trigger
@@ -239,7 +249,7 @@
 			}`}
 			onclick={() => {
 				if (isMobile.current) {
-					openLocationId = openLocationId === locationId ? null : locationId;
+					openTooltipId = openTooltipId === locationId ? null : locationId;
 				}
 			}}
 		>
@@ -264,4 +274,52 @@
 			{/if}
 		</Tooltip.Content>
 	</Tooltip.Root>
+{/snippet}
+
+{#snippet teacherList(cls: ClassInfo, rowId: string)}
+	{#if cls.teachers?.length}
+		{#each cls.teachers as teacher, k (k)}
+			<!-- inline flex keeps the comma right after the name -->
+			<span class="inline-flex after:content-[','] last:after:content-none">
+				{#if teacher.names.length}
+					{@const tooltipId = `teacher-${rowId}-${k}`}
+					<!-- ignore tap focus or one tap opens and closes it right away -->
+					<Tooltip.Root
+						open={openTooltipId === tooltipId}
+						disableCloseOnTriggerClick={tapToOpen.current}
+						ignoreNonKeyboardFocus
+						onOpenChange={(open) => {
+							if (open) openTooltipId = tooltipId;
+							else if (openTooltipId === tooltipId) openTooltipId = null;
+						}}
+					>
+						<!-- dotted underline so people know they can hover or tap -->
+						<Tooltip.Trigger
+							class="cursor-pointer p-0 text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+							onclick={() => {
+								if (tapToOpen.current) {
+									openTooltipId = openTooltipId === tooltipId ? null : tooltipId;
+								}
+							}}
+						>
+							{teacher.abbr}
+						</Tooltip.Trigger>
+						<Tooltip.Content
+							sideOffset={6}
+							class="bg-surface-container-lowest text-on-surface max-w-64 shadow-lg"
+							arrowClasses="bg-surface-container-lowest"
+						>
+							{#each teacher.names as name, n (n)}
+								<span class="block">{teacherName(name)}</span>
+							{/each}
+						</Tooltip.Content>
+					</Tooltip.Root>
+				{:else}
+					{teacher.abbr}
+				{/if}
+			</span>
+		{/each}
+	{:else}
+		{cls.teacher}
+	{/if}
 {/snippet}

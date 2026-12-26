@@ -5,6 +5,7 @@
   import { trackEvent } from '$lib/analytics';
   import { api } from '$lib/api';
   import { useSession } from '$lib/auth-client';
+  import { getContext } from 'svelte';
   import AppSidebar from '$lib/components/app-sidebar.svelte';
   import Footer from '$lib/components/footer.svelte';
   import MarkdownEditor from '$lib/components/markdown-editor.svelte';
@@ -18,7 +19,12 @@
   } from '$lib/semesterOptions';
   import { getCartSelectionController } from '$lib/stores/cart-selection.svelte';
   import { loginPopupState } from '$lib/stores/login-popup.svelte';
-  import { getUserCartStore, useCartActions } from '$lib/stores/user-cart';
+  import {
+    CART_PROMISE_KEY,
+    type CartPromise,
+    getUserCartStore,
+    useCartActions,
+  } from '$lib/stores/user-cart';
 
   import {
     AlertTriangle,
@@ -90,6 +96,8 @@
   const t = useTranslations(
     defineMessages({
       th: {
+        loadingTimetable: 'กำลังโหลดตารางเรียน...',
+        loadTimetableFailed: 'โหลดตารางเรียนไม่สำเร็จ',
         menu: 'เมนู',
         courseDescription: 'คำอธิบายรายวิชา',
         sectionDetails: 'รายละเอียดเซคชัน',
@@ -153,6 +161,8 @@
         deleteReviewFailed: 'ไม่สามารถลบรีวิวได้',
       },
       en: {
+        loadingTimetable: 'Loading timetables...',
+        loadTimetableFailed: 'Failed to load timetables',
         menu: 'Menu',
         courseDescription: 'Course description',
         sectionDetails: 'Section details',
@@ -293,6 +303,7 @@
     untrack(() => $session.data?.user.id ?? null),
   );
 
+  const cartPromise = getContext<CartPromise>(CART_PROMISE_KEY);
   const userCart = getUserCartStore();
   const cartSelection = getCartSelectionController();
   const { addCourse, removeCourse, updateCourse, updateCourseImmediately } =
@@ -423,6 +434,10 @@
       },
     },
   ]);
+
+  async function handleCartSelection(scheduleId: string) {
+    await cartSelection.select(scheduleId);
+  }
 
   function scrollToSection(el: HTMLElement | undefined) {
     if (!el) return;
@@ -1111,29 +1126,46 @@
         {/if}
       {/snippet}
       {#snippet panelContent({ openPanel, expanded })}
-        {#if (expanded || openPanel === 'sidebar') && isLoggedIn}
+        {#if expanded || openPanel === 'sidebar'}
           <div
             bind:this={timetableSection}
             class="relative mb-6 flex flex-col gap-2"
           >
-            {#if !isLoggedIn}
+            {#if !$session.data}
               <SelectTimetable
+                class="px-2 pt-5"
                 onLoginClick={() => (loginPopupState.show = true)}
               />
             {:else}
-              <SelectTimetable
-                options={$userCart.cartList?.map((item) => ({
-                  name: item.name,
-                  id: item.id,
-                })) ?? []}
-                bind:value={
-                  () => cartSelection.selectedId,
-                  (id) => void cartSelection.select(id)
-                }
-                semester={$userCart.currentCart.semester}
-                semesterType={$userCart.currentCart.studyProgram}
-                academicYear={$userCart.currentCart.academicYear}
-              />
+              {#await cartPromise}
+                <div
+                  class="text-on-surface-var flex items-center justify-center gap-2 px-2 py-8"
+                >
+                  <Loader2 class="animate-spin" size={24} />
+                  <span class="text-sm">{t('loadingTimetable')}</span>
+                </div>
+              {:then}
+                <SelectTimetable
+                  class="px-2 pt-5"
+                  options={$userCart.cartList?.map((item) => ({
+                    name: item.name,
+                    id: item.id,
+                  })) ?? []}
+                  bind:value={
+                    () => cartSelection.selectedId,
+                    (id) => void handleCartSelection(id)
+                  }
+                  semester={$userCart.currentCart.semester}
+                  semesterType={$userCart.currentCart.studyProgram}
+                  academicYear={$userCart.currentCart.academicYear}
+                />
+              {:catch}
+                <div
+                  class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"
+                >
+                  {t('loadTimetableFailed')}
+                </div>
+              {/await}
             {/if}
           </div>
           <hr class="mb-0 border-t border-neutral-100" />

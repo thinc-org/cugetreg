@@ -21,6 +21,23 @@ import type {
   GetCourseResponse,
 } from "@cugetreg/zod-schemas/courses-response";
 
+// sections with their classes and who teaches each class
+const courseDetailInclude = {
+  courseInfo: true,
+  sections: {
+    include: {
+      classes: {
+        include: {
+          classProfessors: {
+            include: { professor: true },
+            orderBy: { seq: "asc" },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CourseInclude;
+
 //1.1 Query Course
 async function queryCourse(
   query: GetCourseQuerySchema,
@@ -263,10 +280,7 @@ async function getCourseDetail(
       academicYear,
       semester: mapSemester(semester),
     },
-    include: {
-      courseInfo: true,
-      sections: { include: { classes: true } },
-    },
+    include: courseDetailInclude,
   });
 
   // The requested term (e.g. a future year a study plan projects forward to)
@@ -275,10 +289,7 @@ async function getCourseDetail(
   if (!course) {
     const offerings = await prisma.course.findMany({
       where: { courseNo, studyProgram: mapStudyProgram(studyProgram) },
-      include: {
-        courseInfo: true,
-        sections: { include: { classes: true } },
-      },
+      include: courseDetailInclude,
     });
     course =
       offerings.sort(
@@ -293,7 +304,22 @@ async function getCourseDetail(
   }
 
   return {
-    course,
+    course: {
+      ...course,
+      sections: course.sections.map((section) => ({
+        ...section,
+        // same professorNames shape as before so the page needs no change
+        classes: section.classes.map(({ classProfessors, ...cls }) => ({
+          ...cls,
+          professorNames: classProfessors.map(({ abbr, professor }) => ({
+            abbr,
+            instructorId: professor.id,
+            fullName: professor.fullName,
+            fullNameEn: professor.fullNameEn,
+          })),
+        })),
+      })),
+    },
   };
 }
 

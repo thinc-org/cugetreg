@@ -8,8 +8,17 @@ export interface SectionTableData {
 	classes: ClassInfo[];
 }
 
+export interface TeacherInfo {
+	/** abbr like nnn */
+	abbr: string;
+	/** full names and empty means show the abbr only */
+	names: Array<{ th: string; en: string }>;
+}
+
 export interface ClassInfo {
 	teacher: string;
+	/** shown instead of teacher when set */
+	teachers?: TeacherInfo[];
 	schedule: string;
 	room: string;
 	type: string;

@@ -11,6 +11,14 @@ import {
   vote,
 } from "./constants.js";
 
+// full name for an abbr in professors one entry per person
+export const ProfessorNameSchema = z.object({
+  abbr: z.string(),
+  instructorId: z.string(),
+  fullName: z.string(),
+  fullNameEn: z.string(),
+});
+
 export const ClassSchema = z.object({
   id: z.string(),
   sectionId: z.string(),
@@ -21,7 +29,11 @@ export const ClassSchema = z.object({
   building: z.string().nullable(),
   room: z.string().nullable(),
   professors: z.array(z.string()),
+  // only matched abbrs and null when there are none
+  professorNames: z.array(ProfessorNameSchema).nullish(),
 });
+
+export type ProfessorName = z.infer<typeof ProfessorNameSchema>;
 
 export const SectionSchema = z.object({
   id: z.string(),

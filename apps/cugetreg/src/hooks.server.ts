@@ -18,7 +18,6 @@ export const handle: Handle = async ({ event, resolve }) => {
     });
 
     const session = res.ok ? await res.json() : null;
-    console.log(session);
     event.locals.user = session?.user ?? null;
     event.locals.session = session?.session ?? null;
   } catch {

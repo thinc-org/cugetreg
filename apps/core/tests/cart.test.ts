@@ -1,3 +1,4 @@
+import publicCarts from "@/routes/publicCarts.js";
 import { cartService } from "@/services/cartsService.js";
 import { publicCartsService } from "@/services/publicCartsService.js";
 
@@ -13,6 +14,10 @@ vi.mock("@/db/clients.js", () => ({
     cart: { findUnique },
     user: { findFirst },
   },
+}));
+
+vi.mock("@/routes/auth.js", () => ({
+  middlewareAuth: vi.fn(),
 }));
 
 const cart = {
@@ -58,6 +63,11 @@ const cart = {
       cartOrder: "0|hzzzzz:",
     },
   ],
+};
+
+const privateCart = {
+  ...cart,
+  visible: "PVT",
 };
 
 beforeEach(() => {
@@ -128,4 +138,15 @@ test("public sharing still works without exposing grades or activities", async (
   expect(findUnique).toHaveBeenCalledWith(
     expect.objectContaining({ where: { id: cart.id } }),
   );
+});
+
+test("request private cart via public route should return 404", async () => {
+  findUnique.mockResolvedValue(privateCart);
+
+  const response = await publicCarts.request(`/${privateCart.id}`);
+
+  expect(response.status).toBe(404);
+  await expect(response.json()).resolves.toEqual({
+    error: "PUBLIC_CART_NOT_FOUND_OR_PRIVATE",
+  });
 });

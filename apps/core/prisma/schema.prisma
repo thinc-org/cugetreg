@@ -372,6 +372,9 @@ model SectionClass {
   // DG0216 -> FK(???) 16 NAME_ABBR (PostgreSQL array type)
   professors  String[]  @map("professors")
 
+  // who the abbrs in professors are in their order
+  classProfessors ClassProfessor[]
+
   // Computed by BEFORE INSERT/UPDATE trigger from period_start/period_end.
   periodStartMinutes Int? @map("period_start_minutes")
   periodEndMinutes   Int? @map("period_end_minutes")
@@ -381,6 +384,47 @@ model SectionClass {
 
   @@index([sectionId], name: "idx_course_class_section")
   @@map("course_class")
+}
+
+// professor
+
+// one row per person from cas reg chula
+model Professor {
+  // cas instructor id
+  id         String @id
+  // thai name or english if thai is missing
+  fullName   String @map("full_name")
+  fullNameEn String @map("full_name_en")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  classes ClassProfessor[]
+
+  @@map("professor")
+}
+
+// course_class_professor
+
+// links a class to the people behind its abbrs
+// one abbr can be more than one person so abbr lives here not on professor
+model ClassProfessor {
+  id String @id @default(cuid())
+
+  classId String       @map("class_id")
+  // rows go away with the class when the scraper replaces a section
+  class   SectionClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  professorId String    @map("professor_id")
+  professor   Professor @relation(fields: [professorId], references: [id])
+
+  // the abbr this person has in this class
+  abbr String
+  // order the names came in
+  seq  Int
+
+  @@unique([classId, abbr, professorId], name: "class_professor_unique")
+  @@map("course_class_professor")
 }
 
 enum Faculty {

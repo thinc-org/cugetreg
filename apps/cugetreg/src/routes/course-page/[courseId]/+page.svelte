@@ -57,6 +57,7 @@
     type ClassInfo,
     SectionTable,
     type SectionTableData,
+    type TeacherInfo,
   } from '@cugetreg/ui/molecules/section-table';
   import * as Select from '@cugetreg/ui/molecules/select';
   import { SelectTimetable } from '@cugetreg/ui/molecules/select-timetable';
@@ -70,6 +71,7 @@
     type CourseReviewFacet,
     CourseReviewResponseSchema,
     CourseSectionsResponseSchema,
+    type ProfessorName,
     type Semester,
     type SubmitReviewBodySchema,
     SubmitReviewResponseSchema,
@@ -908,6 +910,25 @@
     }),
   );
 
+  // each abbr once with every full name that matches it
+  function teacherInfo(classInfo: {
+    professors: string[];
+    professorNames?: ProfessorName[] | null;
+  }): TeacherInfo[] {
+    const names = classInfo.professorNames ?? [];
+    const abbrs = [
+      ...new Set(
+        classInfo.professors.map((abbr) => abbr.trim()).filter(Boolean),
+      ),
+    ];
+    return abbrs.map((abbr) => ({
+      abbr,
+      names: names
+        .filter((name) => name.abbr === abbr.toUpperCase())
+        .map((name) => ({ th: name.fullName, en: name.fullNameEn })),
+    }));
+  }
+
   const sectionGroups = $derived.by(() => {
     return course.sections.reduce(
       (accum: Record<string, SectionTableData[]>, section) => {
@@ -922,6 +943,7 @@
             (classInfo) =>
               ({
                 teacher: classInfo.professors.join(','),
+                teachers: teacherInfo(classInfo),
                 schedule: `${classInfo.dayOfWeek} ${classInfo.periodStart} - ${classInfo.periodEnd}`,
                 room: `${classInfo.building ?? 'AR'} ${classInfo.room ?? 'AR'}`,
                 type: classInfo.type,

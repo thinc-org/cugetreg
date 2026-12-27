@@ -191,7 +191,7 @@ for any loader reading `courses.json`.
 | `classes[].dayOfWeek` | `course_class.day_of_week` | `IA` → `IR` |
 | `classes[].period` | `course_class.period_start` / `period_end` | |
 | `classes[].teachers` | `course_class.professors` | text array |
-| `classes[].teacherNames` | — | **Not written to Postgres yet.** There is no column for it; until `apps/core` adds one, full names are only in `courses.json` and the CSV |
+| `classes[].teacherNames` | `professor` + `course_class_professor` | One `professor` row per CAS instructor id, linked to the class with its `abbr` and order. Names without an instructor id are left out. Skipped (with a warning) on a database without the `20261226000000_add_professor_table` migration. The API returns them as `professorNames` |
 | `creditHours` contains `S/U` | `course_info.grading_type` | → `SU`, else `LETTER` |
 | `midterm` / `final` | `course.midterm_start` / `_end`, `final_start` / `_end` | UTC, written naive — the columns are `TIMESTAMP(3)`, which Prisma reads back as UTC |
 

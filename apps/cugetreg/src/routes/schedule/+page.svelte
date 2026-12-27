@@ -14,6 +14,7 @@
     getYearOptions,
   } from '$lib/semesterOptions';
   import { getCartSelectionController } from '$lib/stores/cart-selection.svelte';
+  import { loginPopupState } from '$lib/stores/login-popup.svelte';
   import {
     CART_PROMISE_KEY,
     type CartPromise,
@@ -515,21 +516,28 @@
                 <Loader2 class="animate-spin" size={24} />
                 <span class="text-sm">{t('loadingSchedule')}</span>
               </div>
-            {:then}
-              <SelectTimetable
-                class="px-2 pt-5"
-                options={$userCart.cartList?.map((item) => ({
-                  name: item.name,
-                  id: item.id,
-                })) ?? []}
-                bind:value={
-                  () => cartSelection.selectedId,
-                  (id) => void cartSelection.select(id)
-                }
-                semester={$userCart.currentCart.semester}
-                semesterType={$userCart.currentCart.studyProgram}
-                academicYear={$userCart.currentCart.academicYear}
-              />
+            {:then cart}
+              {#if cart === null}
+                <SelectTimetable
+                  class="px-2 pt-5"
+                  onLoginClick={() => (loginPopupState.show = true)}
+                />
+              {:else}
+                <SelectTimetable
+                  class="px-2 pt-5"
+                  options={$userCart.cartList?.map((item) => ({
+                    name: item.name,
+                    id: item.id,
+                  })) ?? []}
+                  bind:value={
+                    () => cartSelection.selectedId,
+                    (id) => void cartSelection.select(id)
+                  }
+                  semester={$userCart.currentCart.semester}
+                  semesterType={$userCart.currentCart.studyProgram}
+                  academicYear={$userCart.currentCart.academicYear}
+                />
+              {/if}
             {:catch}
               <div
                 class="flex items-center justify-center gap-2 px-2 py-8 text-sm text-red-400"

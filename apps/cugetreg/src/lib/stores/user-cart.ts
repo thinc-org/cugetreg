@@ -85,7 +85,7 @@ const toastMessage = (key: keyof typeof toastMessages.th) =>
  * fetched, without blocking the rest of the page from rendering.
  */
 export const CART_PROMISE_KEY = Symbol('cart-promise');
-export type CartPromise = Promise<UserCartInterface>;
+export type CartPromise = Promise<UserCartInterface | null>;
 
 export interface UpdateCartFields {
   name?: string;

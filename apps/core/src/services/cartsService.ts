@@ -141,7 +141,7 @@ export const cartService = {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   getCartDetail: async (userId: string, cartId: string) => {
     const cart = await prisma.cart.findUnique({
-      where: { id: cartId },
+      where: { id: cartId, userId },
       include: {
         items: {
           orderBy: { cartOrder: "asc" },
